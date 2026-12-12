@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,9 +22,10 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const { config, theme } = useAppConfig();
-  const { login, register } = useAuth();
+  const { login, register, sendEmailOtp, verifyEmailOtp, forgotPassword } =
+    useAuth();
 
-  const [mode, setMode] = useState<'login' | 'register'>(
+  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot'>(
     route.params?.initialMode || 'login'
   );
   const [submitting, setSubmitting] = useState(false);
@@ -36,6 +37,105 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Email OTP verification
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  const [forgotEmail, setForgotEmail] = useState('');
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const maskEmail = (value: string) => {
+    const [name, domain] = value.split('@');
+    if (!domain) return value;
+    const visible = name.slice(0, 2);
+    return `${visible}${'*'.repeat(Math.max(name.length - 2, 1))}@${domain}`;
+  };
+
+  /** Sends the OTP and switches to the OTP step. */
+  const startEmailOtp = async (targetEmail?: string) => {
+    if (!targetEmail) {
+      Alert.alert(
+        'Verification Required',
+        'Please sign in with your email address to verify your account.'
+      );
+      return;
+    }
+    const active = await sendEmailOtp(targetEmail);
+    if (!active) {
+      Alert.alert(
+        'Verification Unavailable',
+        'Email verification is not enabled right now. Please contact support.'
+      );
+      return;
+    }
+    setOtpEmail(targetEmail);
+    setOtp('');
+    setResendIn(60);
+    setMode('otp');
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!/^\d{4,6}$/.test(otp.trim())) {
+      Alert.alert('Invalid OTP', 'Please enter the 6-digit code from your email.');
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await verifyEmailOtp(otpEmail, otp);
+      navigation.goBack();
+    } catch (err) {
+      Alert.alert(
+        'Verification Failed',
+        err instanceof Error ? err.message : 'OTP is not matched'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendIn > 0) return;
+    try {
+      setSubmitting(true);
+      await sendEmailOtp(otpEmail);
+      setResendIn(60);
+      Alert.alert('OTP Sent', `A new code was sent to ${maskEmail(otpEmail)}.`);
+    } catch (err) {
+      Alert.alert(
+        'Could Not Resend',
+        err instanceof Error ? err.message : 'Please try again later.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgot = async () => {
+    const value = forgotEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      Alert.alert('Invalid Email', 'Please enter the email you registered with.');
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const message = await forgotPassword(value);
+      Alert.alert('Check Your Email', message);
+      setMode('login');
+    } catch (err) {
+      Alert.alert(
+        'Request Failed',
+        err instanceof Error ? err.message : 'Could not send reset link'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (mode === 'login') {
@@ -50,7 +150,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
         setSubmitting(true);
         const res = await login(emailOrPhone, password);
         if (res.needsVerification) {
-          Alert.alert('Verification Required', res.message || '');
+          await startEmailOtp(res.email);
         } else {
           navigation.goBack();
         }
@@ -89,8 +189,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
         password,
       });
       if (res.needsVerification) {
-        Alert.alert('Account Created', res.message || '');
-        setMode('login');
+        await startEmailOtp(res.email);
       } else {
         navigation.goBack();
       }
@@ -122,7 +221,13 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
           <Ionicons name="close" size={24} color={theme.text} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: theme.text }]}>
-          {mode === 'login' ? 'Sign In' : 'Create Account'}
+          {mode === 'login'
+            ? 'Sign In'
+            : mode === 'register'
+              ? 'Create Account'
+              : mode === 'otp'
+                ? 'Verify Email'
+                : 'Forgot Password'}
         </Text>
         <View style={styles.backBtn} />
       </View>
@@ -148,6 +253,107 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
             <Text style={[styles.brandTitle, { color: theme.primary }]}>
               {config?.company_name || 'MM Bazar'}
             </Text>
+            {mode === 'otp' ? (
+              <>
+                <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+                  Enter the 6-digit code sent to{'\n'}
+                  <Text style={{ color: theme.text, fontWeight: '700' }}>
+                    {maskEmail(otpEmail)}
+                  </Text>
+                </Text>
+                <TextInput
+                  value={otp}
+                  onChangeText={(v) => setOtp(v.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="------"
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="number-pad"
+                  autoFocus
+                  maxLength={6}
+                  textContentType="oneTimeCode"
+                  autoComplete="one-time-code"
+                  style={[
+                    styles.input,
+                    styles.otpInput,
+                    { color: theme.text, borderColor: theme.border },
+                  ]}
+                />
+                <TouchableOpacity
+                  disabled={submitting}
+                  onPress={handleVerifyOtp}
+                  style={[
+                    styles.submitBtn,
+                    { backgroundColor: theme.primary, borderRadius: theme.cardRadius },
+                  ]}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitText}>Verify & Continue</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={resendIn > 0 || submitting}
+                  onPress={handleResendOtp}
+                  style={styles.switchBtn}
+                >
+                  <Text style={[styles.switchText, { color: theme.textMuted }]}>
+                    Didn't get the code?{' '}
+                    <Text
+                      style={{
+                        color: resendIn > 0 ? theme.textMuted : theme.primary,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend OTP'}
+                    </Text>
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setMode('login')} style={styles.switchBtn}>
+                  <Text style={[styles.switchText, { color: theme.primary }]}>
+                    Back to Sign In
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : mode === 'forgot' ? (
+              <>
+                <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+                  Enter your registered email. We'll send you a link to reset
+                  your password.
+                </Text>
+                <TextInput
+                  value={forgotEmail}
+                  onChangeText={setForgotEmail}
+                  placeholder="Email Address"
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={[
+                    styles.input,
+                    { color: theme.text, borderColor: theme.border },
+                  ]}
+                />
+                <TouchableOpacity
+                  disabled={submitting}
+                  onPress={handleForgot}
+                  style={[
+                    styles.submitBtn,
+                    { backgroundColor: theme.primary, borderRadius: theme.cardRadius },
+                  ]}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitText}>Send Reset Link</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setMode('login')} style={styles.switchBtn}>
+                  <Text style={[styles.switchText, { color: theme.primary }]}>
+                    Back to Sign In
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+            <>
             <Text style={[styles.subtitle, { color: theme.textMuted }]}>
               {mode === 'login'
                 ? 'Welcome back! Sign in to continue shopping.'
@@ -239,6 +445,20 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
               </TouchableOpacity>
             </View>
 
+            {mode === 'login' && (
+              <TouchableOpacity
+                onPress={() => {
+                  setForgotEmail(emailOrPhone.includes('@') ? emailOrPhone.trim() : '');
+                  setMode('forgot');
+                }}
+                style={styles.forgotBtn}
+              >
+                <Text style={[styles.switchText, { color: theme.primary }]}>
+                  Forgot password?
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
               disabled={submitting}
               onPress={handleSubmit}
@@ -274,6 +494,8 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                 </Text>
               </Text>
             </TouchableOpacity>
+            </>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -369,5 +591,15 @@ const styles = StyleSheet.create({
   },
   switchText: {
     fontSize: 13,
+  },
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    marginTop: -4,
+  },
+  otpInput: {
+    textAlign: 'center',
+    fontSize: 22,
+    letterSpacing: 10,
+    fontWeight: '700',
   },
 });

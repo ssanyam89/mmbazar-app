@@ -27,22 +27,32 @@ export interface CustomerProfile {
   loyalty_point?: number;
 }
 
+export interface AuthResult {
+  needsVerification?: boolean;
+  /** Email the verification OTP should be sent to */
+  email?: string;
+  message?: string;
+}
+
 interface AuthContextValue {
   token: string | null;
   user: CustomerProfile | null;
   loading: boolean;
   isLoggedIn: boolean;
-  login: (emailOrPhone: string, password: string) => Promise<{
-    needsVerification?: boolean;
-    message?: string;
-  }>;
+  login: (emailOrPhone: string, password: string) => Promise<AuthResult>;
   register: (payload: {
     f_name: string;
     l_name: string;
     email: string;
     phone: string;
     password: string;
-  }) => Promise<{ needsVerification?: boolean; message?: string }>;
+  }) => Promise<AuthResult>;
+  /** Sends a 6-digit OTP to the email. Returns false if email verification is off on the server. */
+  sendEmailOtp: (email: string) => Promise<boolean>;
+  /** Verifies the OTP and signs the customer in. */
+  verifyEmailOtp: (email: string, otp: string) => Promise<void>;
+  /** Emails a password reset link. */
+  forgotPassword: (email: string) => Promise<string>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -84,15 +94,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const login = useCallback(
     async (emailOrPhone: string, password: string) => {
       const guestId = await getOrCreateGuestId();
+      const identity = emailOrPhone.trim();
       const res = await apiRequest<{
         token?: string;
         temporary_token?: string;
         message?: string;
+        email?: string;
       }>(ENDPOINTS.AUTH_LOGIN, {
         method: 'POST',
         body: JSON.stringify({
-          email_or_phone: emailOrPhone.trim(),
+          email_or_phone: identity,
           password,
+          // Backend requires the identity type
+          type: identity.includes('@') ? 'email' : 'phone',
           guest_id: guestId,
         }),
       });
@@ -107,9 +121,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       if (res.temporary_token) {
         return {
           needsVerification: true,
-          message:
-            res.message ||
-            'Please verify your email/phone to complete sign in.',
+          email: res.email || (identity.includes('@') ? identity : undefined),
+          message: res.message || 'Please verify your email to complete sign in.',
         };
       }
 
@@ -149,8 +162,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       if (res.temporary_token) {
         return {
           needsVerification: true,
-          message:
-            res.message || 'Account created! Please verify your email/phone.',
+          email: payload.email,
+          message: res.message || 'Account created! Please verify your email.',
         };
       }
 
@@ -158,6 +171,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [refreshUser]
   );
+
+  const sendEmailOtp = useCallback(async (email: string) => {
+    const res = await apiRequest<{ token?: string; message?: string }>(
+      ENDPOINTS.AUTH_CHECK_EMAIL,
+      {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim() }),
+      }
+    );
+    return res.token === 'active';
+  }, []);
+
+  const verifyEmailOtp = useCallback(
+    async (email: string, otp: string) => {
+      const res = await apiRequest<{ token?: string; message?: string }>(
+        ENDPOINTS.AUTH_VERIFY_EMAIL,
+        {
+          method: 'POST',
+          body: JSON.stringify({ email: email.trim(), token: otp.trim() }),
+        }
+      );
+      if (!res.token) {
+        throw new Error(res.message || 'OTP verification failed');
+      }
+      await setAuthToken(res.token);
+      setTokenState(res.token);
+      await refreshUser();
+    },
+    [refreshUser]
+  );
+
+  const forgotPassword = useCallback(async (email: string) => {
+    const res = await apiRequest<{ message?: string }>(
+      ENDPOINTS.AUTH_FORGOT_PASSWORD,
+      {
+        method: 'POST',
+        body: JSON.stringify({ email_or_phone: email.trim(), type: 'email' }),
+      }
+    );
+    return res.message || 'Password reset link sent to your email.';
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -178,10 +232,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoggedIn: Boolean(token),
       login,
       register,
+      sendEmailOtp,
+      verifyEmailOtp,
+      forgotPassword,
       logout,
       refreshUser,
     }),
-    [token, user, loading, login, register, logout, refreshUser]
+    [
+      token,
+      user,
+      loading,
+      login,
+      register,
+      sendEmailOtp,
+      verifyEmailOtp,
+      forgotPassword,
+      logout,
+      refreshUser,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
