@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "MM Bazar",
+    "slug": "mm-bazar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mmbazar.app"
+    },
+    "android": {
+      "package": "com.mmbazar.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#17269b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "65dddfe3-78cb-478d-a9f3-4a2a3488a30d"
+      }
+    }
+  }
+}

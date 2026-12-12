@@ -1,0 +1,453 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAppConfig } from '../context/AppConfigContext';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { RootStackParamList } from '../navigation/types';
+import {
+  CartItem,
+  fetchCart,
+  removeFromCart,
+  updateCartQuantity,
+} from '../services/cartService';
+import { formatPrice, resolveImageUrl } from '../utils/format';
+
+export const CartScreen: React.FC = () => {
+  const { config, theme } = useAppConfig();
+  const { isLoggedIn } = useAuth();
+  const { refreshCartCount } = useCart();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const loadCart = useCallback(async () => {
+    try {
+      const list = await fetchCart();
+      setItems(list);
+      refreshCartCount();
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCart();
+    }, [loadCart])
+  );
+
+  const handleQtyChange = async (item: CartItem, nextQty: number) => {
+    if (nextQty < 1) return;
+    try {
+      setBusyId(item.id);
+      await updateCartQuantity(item.id, nextQty);
+      await loadCart();
+    } catch (err) {
+      Alert.alert(
+        'Error',
+        err instanceof Error ? err.message : 'Could not update quantity'
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRemove = (item: CartItem) => {
+    Alert.alert('Remove Item', `Remove "${item.name}" from cart?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setBusyId(item.id);
+            await removeFromCart(item.id);
+            await loadCart();
+          } catch (err) {
+            Alert.alert(
+              'Error',
+              err instanceof Error ? err.message : 'Could not remove item'
+            );
+          } finally {
+            setBusyId(null);
+          }
+        },
+      },
+    ]);
+  };
+
+  const summary = useMemo(() => {
+    let subtotal = 0;
+    let totalDiscount = 0;
+    items.forEach((item) => {
+      const qty = Number(item.quantity || 1);
+      subtotal += Number(item.price || 0) * qty;
+      totalDiscount += Number(item.discount || 0) * qty;
+    });
+    return {
+      subtotal,
+      totalDiscount,
+      total: Math.max(0, subtotal - totalDiscount),
+    };
+  }, [items]);
+
+  const handleCheckout = () => {
+    if (!isLoggedIn && Number(config?.guest_checkout || 0) === 0) {
+      Alert.alert('Sign In Required', 'Please sign in to proceed to checkout.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => navigation.navigate('Auth') },
+      ]);
+      return;
+    }
+    navigation.navigate('Checkout');
+  };
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.background }]}
+      edges={['top']}
+    >
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          Shopping Cart ({items.length})
+        </Text>
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      ) : items.length === 0 ? (
+        <View style={styles.center}>
+          <Ionicons name="cart-outline" size={56} color={theme.textMuted} />
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>
+            Your cart is empty
+          </Text>
+          <Text style={[styles.emptySub, { color: theme.textMuted }]}>
+            Add products from Home to see them here.
+          </Text>
+        </View>
+      ) : (
+        <>
+          <FlatList
+            data={items}
+            keyExtractor={(item) => String(item.id)}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  loadCart();
+                }}
+                tintColor={theme.primary}
+              />
+            }
+            contentContainerStyle={styles.list}
+            renderItem={({ item }) => {
+              const imgUri = resolveImageUrl(
+                item.thumbnail_full_url,
+                config?.base_urls?.product_thumbnail_url,
+                item.thumbnail
+              );
+              const unitNet = Math.max(
+                0,
+                Number(item.price || 0) - Number(item.discount || 0)
+              );
+
+              return (
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                      borderRadius: theme.cardRadius,
+                    },
+                  ]}
+                >
+                  <View style={styles.thumbWrap}>
+                    {imgUri ? (
+                      <Image
+                        source={{ uri: imgUri }}
+                        style={styles.thumb}
+                        contentFit="cover"
+                      />
+                    ) : (
+                      <Ionicons
+                        name="image-outline"
+                        size={24}
+                        color={theme.textMuted}
+                      />
+                    )}
+                  </View>
+
+                  <View style={styles.infoCol}>
+                    <Text
+                      style={[styles.itemName, { color: theme.text }]}
+                      numberOfLines={2}
+                    >
+                      {item.name}
+                    </Text>
+                    {item.variant ? (
+                      <Text
+                        style={[styles.variantText, { color: theme.textMuted }]}
+                      >
+                        Variant: {item.variant}
+                      </Text>
+                    ) : null}
+                    <Text style={[styles.priceText, { color: theme.primary }]}>
+                      {formatPrice(unitNet, config)}
+                    </Text>
+
+                    <View style={styles.actionsRow}>
+                      <View
+                        style={[
+                          styles.stepper,
+                          { borderColor: theme.border },
+                        ]}
+                      >
+                        <TouchableOpacity
+                          disabled={busyId === item.id || item.quantity <= 1}
+                          onPress={() =>
+                            handleQtyChange(item, item.quantity - 1)
+                          }
+                          style={styles.stepBtn}
+                        >
+                          <Ionicons
+                            name="remove"
+                            size={16}
+                            color={theme.text}
+                          />
+                        </TouchableOpacity>
+                        <Text style={[styles.qtyText, { color: theme.text }]}>
+                          {item.quantity}
+                        </Text>
+                        <TouchableOpacity
+                          disabled={busyId === item.id}
+                          onPress={() =>
+                            handleQtyChange(item, item.quantity + 1)
+                          }
+                          style={styles.stepBtn}
+                        >
+                          <Ionicons name="add" size={16} color={theme.text} />
+                        </TouchableOpacity>
+                      </View>
+
+                      <TouchableOpacity
+                        disabled={busyId === item.id}
+                        onPress={() => handleRemove(item)}
+                        style={styles.deleteBtn}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={18}
+                          color="#DC2626"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              );
+            }}
+          />
+
+          <View
+            style={[
+              styles.summaryBar,
+              {
+                backgroundColor: theme.surface,
+                borderTopColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.summaryRow}>
+              <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                Subtotal
+              </Text>
+              <Text style={{ color: theme.text, fontWeight: '600' }}>
+                {formatPrice(summary.subtotal, config)}
+              </Text>
+            </View>
+            {summary.totalDiscount > 0 ? (
+              <View style={styles.summaryRow}>
+                <Text style={{ color: theme.textMuted, fontSize: 13 }}>
+                  Discount
+                </Text>
+                <Text style={{ color: '#16A34A', fontWeight: '600' }}>
+                  -{formatPrice(summary.totalDiscount, config)}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.summaryRow}>
+              <Text
+                style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}
+              >
+                Total
+              </Text>
+              <Text
+                style={{
+                  color: theme.primary,
+                  fontSize: 17,
+                  fontWeight: '800',
+                }}
+              >
+                {formatPrice(summary.total, config)}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleCheckout}
+              style={[
+                styles.checkoutBtn,
+                {
+                  backgroundColor: theme.primary,
+                  borderRadius: theme.cardRadius,
+                },
+              ]}
+            >
+              <Text style={styles.checkoutText}>Proceed to Checkout</Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  header: {
+    height: 52,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  emptySub: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  list: {
+    padding: 12,
+    gap: 10,
+  },
+  card: {
+    flexDirection: 'row',
+    padding: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  thumbWrap: {
+    width: 82,
+    height: 82,
+    borderRadius: 8,
+    backgroundColor: '#F1F3F5',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumb: {
+    width: '100%',
+    height: '100%',
+  },
+  infoCol: {
+    flex: 1,
+    gap: 4,
+  },
+  itemName: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  variantText: {
+    fontSize: 12,
+  },
+  priceText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 6,
+  },
+  stepBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  qtyText: {
+    paddingHorizontal: 10,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  deleteBtn: {
+    padding: 6,
+  },
+  summaryBar: {
+    padding: 16,
+    borderTopWidth: 1,
+    gap: 8,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  checkoutBtn: {
+    marginTop: 6,
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkoutText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

@@ -1,0 +1,267 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useAppConfig } from '../context/AppConfigContext';
+import { RootStackParamList } from '../navigation/types';
+import {
+  cancelOrder,
+  fetchOrderDetails,
+  OrderDetailItem,
+} from '../services/customerService';
+import { formatPrice, resolveImageUrl } from '../utils/format';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'OrderDetails'>;
+
+export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
+  const { orderId, orderStatus } = route.params;
+  const { config, theme } = useAppConfig();
+
+  const [items, setItems] = useState<OrderDetailItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [canceling, setCanceling] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await fetchOrderDetails(orderId);
+        setItems(list);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [orderId]);
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: theme.surface, borderBottomColor: theme.border },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+        >
+          <Ionicons name="arrow-back" size={22} color={theme.text} />
+        </TouchableOpacity>
+        <Text style={[styles.topTitle, { color: theme.text }]}>
+          Order #{orderId}
+        </Text>
+        <View style={styles.backBtn} />
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      ) : items.length === 0 ? (
+        <View style={styles.center}>
+          <Text style={{ color: theme.textMuted }}>No items found.</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => {
+            const p = item.product_details;
+            const imgUri = p
+              ? resolveImageUrl(
+                  p.thumbnail_full_url,
+                  config?.base_urls?.product_thumbnail_url,
+                  p.thumbnail
+                )
+              : undefined;
+
+            return (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    borderRadius: theme.cardRadius,
+                  },
+                ]}
+              >
+                <View style={styles.thumbWrap}>
+                  {imgUri ? (
+                    <Image
+                      source={{ uri: imgUri }}
+                      style={styles.thumb}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <Ionicons
+                      name="cube-outline"
+                      size={24}
+                      color={theme.textMuted}
+                    />
+                  )}
+                </View>
+
+                <View style={styles.info}>
+                  <Text
+                    style={[styles.name, { color: theme.text }]}
+                    numberOfLines={2}
+                  >
+                    {p?.name || `Product #${item.product_id}`}
+                  </Text>
+                  {item.variant ? (
+                    <Text style={{ fontSize: 12, color: theme.textMuted }}>
+                      Variant: {item.variant}
+                    </Text>
+                  ) : null}
+                  <Text style={{ fontSize: 12, color: theme.textMuted }}>
+                    Qty: {item.qty} • Status:{' '}
+                    {String(item.delivery_status || 'pending').toUpperCase()}
+                  </Text>
+                  <Text style={[styles.price, { color: theme.primary }]}>
+                    {formatPrice(
+                      Number(item.price || 0) * Number(item.qty || 1),
+                      config
+                    )}
+                  </Text>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      {orderStatus === 'pending' ? (
+        <View
+          style={{
+            padding: 16,
+            backgroundColor: theme.surface,
+            borderTopWidth: 1,
+            borderTopColor: theme.border,
+          }}
+        >
+          <TouchableOpacity
+            disabled={canceling}
+            onPress={() => {
+              Alert.alert(
+                'Cancel Order',
+                `Are you sure you want to cancel Order #${orderId}?`,
+                [
+                  { text: 'No', style: 'cancel' },
+                  {
+                    text: 'Yes, Cancel',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        setCanceling(true);
+                        await cancelOrder(orderId);
+                        Alert.alert(
+                          'Cancelled',
+                          'Order has been cancelled.',
+                          [{ text: 'OK', onPress: () => navigation.goBack() }]
+                        );
+                      } catch (err) {
+                        Alert.alert(
+                          'Error',
+                          err instanceof Error
+                            ? err.message
+                            : 'Could not cancel order'
+                        );
+                      } finally {
+                        setCanceling(false);
+                      }
+                    },
+                  },
+                ]
+              );
+            }}
+            style={{
+              height: 46,
+              borderRadius: theme.cardRadius,
+              borderWidth: 1,
+              borderColor: '#DC2626',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: '#DC2626', fontWeight: '700', fontSize: 15 }}>
+              {canceling ? 'Cancelling...' : 'Cancel Order'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  topBar: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  list: {
+    padding: 12,
+    gap: 10,
+  },
+  card: {
+    flexDirection: 'row',
+    padding: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  thumbWrap: {
+    width: 70,
+    height: 70,
+    borderRadius: 8,
+    backgroundColor: '#F1F3F5',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumb: { width: '100%', height: '100%' },
+  info: {
+    flex: 1,
+    gap: 4,
+  },
+  name: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  price: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
