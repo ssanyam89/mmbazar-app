@@ -14,6 +14,7 @@ export interface AddressItem {
   contact_person_name: string;
   address_type: string;
   address: string;
+  village?: string | null;
   city: string;
   zip: string;
   country: string;
@@ -62,6 +63,7 @@ export async function addAddress(payload: {
   contact_person_name: string;
   address_type: string;
   address: string;
+  village?: string | null;
   city: string;
   zip: string;
   country: string;
@@ -88,6 +90,7 @@ export async function updateAddress(payload: {
   contact_person_name: string;
   address_type: string;
   address: string;
+  village?: string | null;
   city: string;
   zip: string;
   country: string;

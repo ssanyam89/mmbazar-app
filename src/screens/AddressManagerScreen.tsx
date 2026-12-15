@@ -43,6 +43,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
   const [addressLine, setAddressLine] = useState('');
+  const [village, setVillage] = useState('');
   const [city, setCity] = useState('');
   const [zip, setZip] = useState('');
   const [country, setCountry] = useState('India');
@@ -53,6 +54,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName('');
     setPhone('');
     setAddressLine('');
+    setVillage('');
     setCity('');
     setZip('');
     setCountry('India');
@@ -64,6 +66,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName(item.contact_person_name || '');
     setPhone(item.phone || '');
     setAddressLine(item.address || '');
+    setVillage(item.village || '');
     setCity(item.city || '');
     setZip(item.zip || '');
     setCountry(item.country || 'India');
@@ -88,6 +91,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
         contact_person_name: contactName.trim(),
         address_type: addressType,
         address: addressLine.trim(),
+        village: village.trim(),
         city: city.trim(),
         zip: zip.trim(),
         country: country.trim() || 'India',
@@ -273,6 +277,16 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   { color: theme.text, borderColor: theme.border },
                 ]}
               />
+              <TextInput
+                value={village}
+                onChangeText={setVillage}
+                placeholder="Village / Locality (optional)"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.input,
+                  { color: theme.text, borderColor: theme.border },
+                ]}
+              />
               <View style={styles.row}>
                 <TextInput
                   value={city}
@@ -441,7 +455,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   {item.contact_person_name}
                 </Text>
                 <Text style={{ fontSize: 13, color: theme.textMuted }}>
-                  {item.address}, {item.city} - {item.zip}, {item.country}
+                  {item.address}, {item.village ? `${item.village}, ` : ''}{item.city} - {item.zip}, {item.country}
                 </Text>
                 <Text style={{ fontSize: 12, color: theme.textMuted }}>
                   Phone: {item.phone}

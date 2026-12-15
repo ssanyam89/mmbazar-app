@@ -264,7 +264,9 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                       {String(selectedAddress.address_type || 'home').toUpperCase()})
                     </Text>
                     <Text style={{ fontSize: 12, color: theme.textMuted }}>
-                      {selectedAddress.address}, {selectedAddress.city} -{' '}
+                      {selectedAddress.address},{' '}
+                      {selectedAddress.village ? `${selectedAddress.village}, ` : ''}
+                      {selectedAddress.city} -{' '}
                       {selectedAddress.zip}, {selectedAddress.country}
                     </Text>
                     <Text style={{ fontSize: 12, color: theme.textMuted }}>
