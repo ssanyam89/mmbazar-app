@@ -27,6 +27,7 @@ export const ENDPOINTS = {
   CART_ADD: '/cart/add',
   CART_UPDATE: '/cart/update',
   CART_REMOVE: '/cart/remove',
+  CART_COD_AVAILABILITY: '/cart/cod-availability',
   AUTH_LOGIN: '/auth/login',
   AUTH_REGISTER: '/auth/register',
   AUTH_LOGOUT: '/auth/logout',

@@ -17,7 +17,12 @@ import { useAddress } from '../context/AddressContext';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
-import { CartItem, fetchCart } from '../services/cartService';
+import {
+  CartItem,
+  fetchCart,
+  fetchCodAvailability,
+  CodAvailability,
+} from '../services/cartService';
 import {
   applyCoupon,
   chooseShippingMethod,
@@ -49,14 +54,17 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     null
   );
   const [cartGroupId, setCartGroupId] = useState<string>('default');
+  const [cod, setCod] = useState<CodAvailability | null>(null);
 
   const loadCheckoutData = useCallback(async () => {
     try {
-      const [items, methods] = await Promise.all([
+      const [items, methods, codInfo] = await Promise.all([
         fetchCart(),
         fetchShippingMethodsBySeller(0, 'admin').catch(() => []),
+        fetchCodAvailability().catch(() => null),
       ]);
       setCartItems(items);
+      setCod(codInfo);
       const firstGroup = (items?.[0] as { cart_group_id?: string })
         ?.cart_group_id;
       if (firstGroup) setCartGroupId(firstGroup);
@@ -536,6 +544,13 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                   Cash on Delivery (Pay on delivery)
                 </Text>
               </View>
+              {cod && !cod.cod_available && (
+                <Text style={{ fontSize: 12, color: '#B45309', marginTop: 6 }}>
+                  {cod.message ||
+                    'Cash on Delivery is not available for some items in your cart.'}
+                  {'\n'}Please remove those items to place the order.
+                </Text>
+              )}
             </View>
 
             {/* Order Note */}
@@ -584,13 +599,14 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </View>
             <TouchableOpacity
-              disabled={placing}
+              disabled={placing || (cod !== null && !cod.cod_available)}
               onPress={handlePlaceOrder}
               style={[
                 styles.placeBtn,
                 {
                   backgroundColor: theme.primary,
                   borderRadius: theme.cardRadius,
+                  opacity: cod !== null && !cod.cod_available ? 0.5 : 1,
                 },
               ]}
             >

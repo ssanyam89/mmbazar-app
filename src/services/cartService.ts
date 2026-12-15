@@ -26,6 +26,20 @@ export async function fetchCart(): Promise<CartItem[]> {
   return Array.isArray(data) ? data : [];
 }
 
+export interface CodAvailability {
+  cod_available: boolean;
+  cod_blocked_categories: string[];
+  message?: string | null;
+}
+
+/** Cash on Delivery can be switched off per category in admin. */
+export async function fetchCodAvailability(): Promise<CodAvailability> {
+  const guestId = await getOrCreateGuestId();
+  return apiRequest<CodAvailability>(ENDPOINTS.CART_COD_AVAILABILITY, {
+    query: { guest_id: guestId },
+  });
+}
+
 export async function updateCartQuantity(
   cartKey: number,
   quantity: number
