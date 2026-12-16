@@ -20,6 +20,7 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { RootStackParamList } from '../navigation/types';
 import { ProductCard } from '../components/ProductCard';
 import { SectionHeader } from '../components/SectionHeader';
+import { QuickHomeScreen } from './QuickHomeScreen';
 import {
   fetchBestSellingProducts,
   fetchCategories,
@@ -50,7 +51,13 @@ import {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+/** The website theme chosen in admin decides which home page the app shows. */
 export const HomeScreen: React.FC = () => {
+  const { activeTheme } = useAppConfig();
+  return activeTheme === 'quick_commerce' ? <QuickHomeScreen /> : <ClassicHomeScreen />;
+};
+
+const ClassicHomeScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { config, theme, activeTheme, refreshConfig } = useAppConfig();

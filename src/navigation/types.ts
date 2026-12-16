@@ -1,4 +1,13 @@
+import { NavigatorScreenParams } from '@react-navigation/native';
 import { ProductItem } from '../types/config';
+
+export type TabParamList = {
+  Home: undefined;
+  Categories: undefined;
+  Cart: undefined;
+  Wishlist: undefined;
+  Account: undefined;
+};
 
 export type ProductListMode =
   | 'search'
@@ -10,7 +19,7 @@ export type ProductListMode =
   | 'featured_deals';
 
 export type RootStackParamList = {
-  MainTabs: undefined;
+  MainTabs: NavigatorScreenParams<TabParamList> | undefined;
   ProductDetails: {
     slug: string;
     initialProduct?: ProductItem;

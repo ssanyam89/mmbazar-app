@@ -1,4 +1,4 @@
-export type ActiveTheme = 'default' | 'theme_aster';
+export type ActiveTheme = 'default' | 'theme_aster' | 'quick_commerce';
 
 export interface ImagePath {
   key?: string;
@@ -26,6 +26,8 @@ export interface AppConfig {
   company_fav_icon?: ImagePath | string;
   company_cover_image?: ImagePath | string;
   active_theme: ActiveTheme;
+  /** exact website theme from Admin -> Themes & Addons (e.g. 'quick_commerce') */
+  web_theme?: string;
   business_mode: 'multi' | 'single' | string;
   guest_checkout: number;
   brand_setting: string;
@@ -74,6 +76,8 @@ export interface BannerItem {
   url?: string;
   resource_type?: string;
   resource_id?: number;
+  /** filled by the API when resource_type is 'product' */
+  product?: ProductItem | null;
 }
 
 export interface CategoryItem {
@@ -97,6 +101,12 @@ export interface ProductItem {
   current_stock?: number;
   rating?: Array<{ average: string | number; count: number }>;
   reviews_count?: number;
+  unit?: string;
+  product_type?: 'physical' | 'digital' | string;
+  minimum_order_qty?: number;
+  /** list APIs send these decoded; some older endpoints send JSON strings */
+  choice_options?: unknown[] | string | null;
+  colors?: unknown[] | string | null;
 }
 
 export interface SellerItem {

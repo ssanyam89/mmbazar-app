@@ -25,9 +25,9 @@ import { OrderDetailsScreen } from '../screens/OrderDetailsScreen';
 import { ProfileEditScreen } from '../screens/ProfileEditScreen';
 import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
 import { ProductListScreen } from '../screens/ProductListScreen';
-import { RootStackParamList } from './types';
+import { RootStackParamList, TabParamList } from './types';
 
-const Tab = createBottomTabNavigator();
+const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const MainTabs: React.FC = () => {

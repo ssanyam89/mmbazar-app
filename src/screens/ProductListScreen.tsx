@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ProductCard } from '../components/ProductCard';
+import { QuickCartBar } from '../components/QuickCartBar';
 import { useAppConfig } from '../context/AppConfigContext';
 import { RootStackParamList } from '../navigation/types';
 import {
@@ -164,8 +165,10 @@ export const ProductListScreen: React.FC<Props> = ({ route, navigation }) => {
           numColumns={2}
           keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={styles.row}
-          contentContainerStyle={styles.grid}
+          contentContainerStyle={[styles.grid, { paddingBottom: 96 }]}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          windowSize={7}
           renderItem={({ item }) => (
             <ProductCard
               product={item}
@@ -180,6 +183,7 @@ export const ProductListScreen: React.FC<Props> = ({ route, navigation }) => {
           )}
         />
       )}
+      <QuickCartBar bottom={16} />
     </SafeAreaView>
   );
 };

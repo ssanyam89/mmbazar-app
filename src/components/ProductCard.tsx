@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppConfig } from '../context/AppConfigContext';
 import { ProductItem } from '../types/config';
+import { QuickProductCard } from './QuickProductCard';
 import {
   formatPrice,
   getDiscountedPrice,
@@ -22,6 +23,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   width = 156,
 }) => {
   const { config, theme, activeTheme } = useAppConfig();
+
+  // Quick Commerce theme (chosen in admin) uses the ADD / − + card everywhere
+  if (activeTheme === 'quick_commerce') {
+    return <QuickProductCard product={product} onPress={onPress} width={width} />;
+  }
 
   const imageUri = resolveImageUrl(
     product.thumbnail_full_url,
@@ -62,6 +68,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             source={{ uri: imageUri }}
             style={styles.image}
             contentFit="cover"
+            cachePolicy="memory-disk"
+            recyclingKey={String(product.id)}
             transition={200}
           />
         ) : (

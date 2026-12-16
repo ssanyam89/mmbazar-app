@@ -51,8 +51,9 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
   const { isLoggedIn } = useAuth();
   const { refreshCartCount } = useCart();
 
+  // list data is only a preview; options come from the full details request
   const [product, setProduct] = useState<ProductDetail | null>(
-    initialProduct || null
+    initialProduct ? ({ ...initialProduct, choice_options: undefined } as ProductDetail) : null
   );
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
