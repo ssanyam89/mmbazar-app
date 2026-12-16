@@ -160,6 +160,8 @@ export interface OrderDetailItem {
   tax: number;
   variant?: string;
   delivery_status?: string;
+  /** 0 none, 1 pending, 2 approved, 3 rejected, 4 completed */
+  refund_request?: number;
   product_details?: ProductItem;
 }
 
@@ -240,4 +242,53 @@ export async function fetchOrders(): Promise<OrderItem[]> {
     ENDPOINTS.ORDER_LIST
   );
   return Array.isArray(res) ? res : res?.orders || [];
+}
+
+export type ReturnRequestType = 'return' | 'exchange';
+
+export interface ReturnInfo {
+  /** false when the item is not delivered yet (message explains why) */
+  eligible: boolean;
+  alreadyRequested: boolean;
+  expired: boolean;
+  amount: number;
+  message?: string;
+}
+
+export async function fetchReturnInfo(orderDetailsId: number): Promise<ReturnInfo> {
+  const res = await apiRequest<{
+    already_requested?: boolean;
+    expired?: boolean;
+    refund?: { refund_amount?: number };
+    message?: string;
+  }>(ENDPOINTS.ORDER_RETURN_INFO, {
+    query: { order_details_id: orderDetailsId },
+  });
+  const hasData = !!res && typeof res.refund === 'object';
+  return {
+    eligible: hasData,
+    alreadyRequested: !!res?.already_requested,
+    expired: !!res?.expired,
+    amount: Number(res?.refund?.refund_amount || 0),
+    message: res?.message,
+  };
+}
+
+export async function submitReturnRequest(payload: {
+  orderDetailsId: number;
+  amount: number;
+  reason: string;
+  type: ReturnRequestType;
+  exchangeNote?: string;
+}): Promise<unknown> {
+  return apiRequest(ENDPOINTS.ORDER_RETURN_STORE, {
+    method: 'POST',
+    body: JSON.stringify({
+      order_details_id: payload.orderDetailsId,
+      amount: payload.amount,
+      refund_reason: payload.reason.trim(),
+      request_type: payload.type,
+      exchange_note: payload.type === 'exchange' ? (payload.exchangeNote || '').trim() : null,
+    }),
+  });
 }

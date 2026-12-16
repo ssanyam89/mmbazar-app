@@ -20,6 +20,14 @@ import {
   OrderDetailItem,
 } from '../services/customerService';
 import { formatPrice, resolveImageUrl } from '../utils/format';
+import { ReturnRequestModal } from '../components/ReturnRequestModal';
+
+const RETURN_STATUS: Record<number, { label: string; color: string }> = {
+  1: { label: 'Return / exchange requested', color: '#B45309' },
+  2: { label: 'Return / exchange approved', color: '#1D4ED8' },
+  3: { label: 'Return / exchange rejected', color: '#DC2626' },
+  4: { label: 'Return / exchange completed', color: '#15803D' },
+};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderDetails'>;
 
@@ -30,6 +38,7 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   const [items, setItems] = useState<OrderDetailItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [canceling, setCanceling] = useState(false);
+  const [returnItem, setReturnItem] = useState<OrderDetailItem | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -137,12 +146,58 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
                       config
                     )}
                   </Text>
+                  {item.refund_request && RETURN_STATUS[item.refund_request] ? (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: RETURN_STATUS[item.refund_request].color,
+                      }}
+                    >
+                      {RETURN_STATUS[item.refund_request].label}
+                    </Text>
+                  ) : item.delivery_status === 'delivered' ? (
+                    <TouchableOpacity
+                      onPress={() => setReturnItem(item)}
+                      style={[
+                        styles.returnBtn,
+                        { borderColor: theme.primary, borderRadius: theme.cardRadius },
+                      ]}
+                    >
+                      <Ionicons name="swap-horizontal" size={14} color={theme.primary} />
+                      <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 12 }}>
+                        Return / Exchange
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               </View>
             );
           }}
         />
       )}
+
+      <ReturnRequestModal
+        visible={!!returnItem}
+        orderDetailsId={returnItem?.id ?? null}
+        productName={returnItem?.product_details?.name}
+        theme={theme}
+        config={config}
+        onClose={() => setReturnItem(null)}
+        onSubmitted={(type) => {
+          const id = returnItem?.id;
+          setReturnItem(null);
+          setItems((prev) =>
+            prev.map((it) => (it.id === id ? { ...it, refund_request: 1 } : it))
+          );
+          Alert.alert(
+            'Request sent',
+            type === 'exchange'
+              ? 'Your exchange request has been sent. We will contact you soon.'
+              : 'Your return request has been sent. We will contact you soon.'
+          );
+        }}
+      />
 
       {orderStatus === 'pending' ? (
         <View
@@ -263,5 +318,15 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  returnBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
   },
 });
