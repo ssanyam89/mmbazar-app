@@ -17,7 +17,7 @@ import { RootStackParamList } from '../navigation/types';
 import { formatPrice } from '../utils/format';
 
 export const AccountScreen: React.FC = () => {
-  const { config, theme, activeTheme } = useAppConfig();
+  const { config, theme } = useAppConfig();
   const { user, isLoggedIn, logout } = useAuth();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -115,6 +115,7 @@ export const AccountScreen: React.FC = () => {
           </View>
         ) : null}
 
+        {isLoggedIn ? (
         <View
           style={[
             styles.menuCard,
@@ -183,27 +184,8 @@ export const AccountScreen: React.FC = () => {
               </TouchableOpacity>
             </>
           ) : null}
-          <View style={styles.menuItem}>
-            <Ionicons
-              name="color-palette-outline"
-              size={20}
-              color={theme.primary}
-            />
-            <Text style={[styles.menuText, { color: theme.text }]}>
-              Active Web Theme: {activeTheme}
-            </Text>
-          </View>
-          <View style={styles.menuItem}>
-            <Ionicons
-              name="storefront-outline"
-              size={20}
-              color={theme.primary}
-            />
-            <Text style={[styles.menuText, { color: theme.text }]}>
-              Mode: {config?.business_mode || 'multi'}
-            </Text>
-          </View>
         </View>
+        ) : null}
 
         {isLoggedIn ? (
           <TouchableOpacity
