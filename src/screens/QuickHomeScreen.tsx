@@ -42,6 +42,8 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PAD = 12;
 const RAIL_CARD = 138;
 const CACHE_KEY = 'quick_home';
+/** The small banner under the main banner (Footer banner) is not shown in the app. */
+const SHOW_PROMO_BANNERS = false;
 
 /** Everything the home page shows: the same sections and admin data as the website home. */
 interface HomeData {
@@ -327,8 +329,8 @@ export const QuickHomeScreen: React.FC = () => {
           </View>
         ) : null}
 
-        {/* Promo banners (Admin -> Banner setup -> Footer banner) */}
-        {data.promoBanners.length ? (
+        {/* Promo banners (Admin -> Banner setup -> Footer banner): switched off in the app, set SHOW_PROMO_BANNERS to true to bring them back */}
+        {SHOW_PROMO_BANNERS && data.promoBanners.length ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
