@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAddress } from '../context/AddressContext';
+import { useAuth } from '../context/AuthContext';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
 import { useCart } from '../context/CartContext';
@@ -28,8 +30,10 @@ import {
   applyCoupon,
   chooseShippingMethod,
   fetchShippingMethodsBySeller,
+  PAYMENT_RETURN_URL,
   placeCodOrder,
   ShippingMethodItem,
+  startOnlinePayment,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
 
@@ -39,6 +43,15 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   const { config, theme } = useAppConfig();
   const { showToast } = useToast();
   const { refreshCartCount } = useCart();
+  const { isLoggedIn, user } = useAuth();
+
+  // Shipping-method choice follows the website switch (config.shipping_method_selection).
+  const shippingChoiceOn = !!config?.shipping_method_selection;
+  // Online gateways switched on in Admin -> Payment methods (Razorpay etc.)
+  const onlineGateway =
+    config?.digital_payment && config?.payment_methods?.length ? config.payment_methods[0] : null;
+  const codOn = config?.cash_on_delivery !== false;
+  const [paymentMode, setPaymentMode] = useState<'cod' | 'online'>('cod');
   const { selectedAddress, loading: addrLoading, refreshAddresses } =
     useAddress();
 
@@ -62,7 +75,9 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const [items, methods, codInfo] = await Promise.all([
         fetchCart(),
-        fetchShippingMethodsBySeller(0, 'admin').catch(() => []),
+        shippingChoiceOn
+          ? fetchShippingMethodsBySeller(0, 'admin').catch(() => [])
+          : Promise.resolve([] as ShippingMethodItem[]),
         fetchCodAvailability().catch(() => null),
       ]);
       setCartItems(items);
@@ -78,7 +93,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     } finally {
       setLoadingCart(false);
     }
-  }, []);
+  }, [shippingChoiceOn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -90,6 +105,11 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   useEffect(() => {
     loadCheckoutData();
   }, [loadCheckoutData]);
+
+  useEffect(() => {
+    const codUsable = codOn && !(cod && !cod.cod_available);
+    if (!codUsable && onlineGateway) setPaymentMode('online');
+  }, [codOn, cod, onlineGateway]);
 
   const selectedShipping = useMemo(
     () =>
@@ -160,6 +180,37 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
 
     if (cartItems.length === 0) {
       showToast({ type: 'error', message: 'Your cart has no items.' });
+      return;
+    }
+
+    if (paymentMode === 'online' && onlineGateway) {
+      try {
+        setPlacing(true);
+        const link = await startOnlinePayment({
+          paymentMethod: onlineGateway.key_name,
+          customerId: user?.id ?? 0,
+          isGuest: !isLoggedIn,
+          address_id: selectedAddress.id,
+          order_note: orderNote.trim(),
+          coupon_code: couponDiscount > 0 ? couponCode.trim() : '',
+          coupon_discount: couponDiscount,
+        });
+        // Razorpay page opens in an in-app browser and comes back to the app when done
+        const result = await WebBrowser.openAuthSessionAsync(link, PAYMENT_RETURN_URL);
+        if (result.type === 'success' && /flag=success/.test(result.url)) {
+          await refreshCartCount();
+          showToast({ type: 'success', message: 'Payment successful! Order placed.' });
+          navigation.replace('Orders');
+        } else if (result.type === 'success') {
+          showToast({ type: 'error', message: 'Payment failed. No money was taken, please try again.' });
+        } else {
+          showToast({ type: 'info', message: 'Payment cancelled' });
+        }
+      } catch (err) {
+        showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not start payment' });
+      } finally {
+        setPlacing(false);
+      }
       return;
     }
 
@@ -305,8 +356,8 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
               </TouchableOpacity>
             )}
 
-            {/* Shipping Method */}
-            {shippingMethods.length > 0 ? (
+            {/* Shipping Method: hidden (switched off on the website/admin side); kept for when it is switched back on */}
+            {shippingChoiceOn && shippingMethods.length > 0 ? (
               <>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>
                   Shipping Method
@@ -508,39 +559,74 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             </View>
 
-            {/* Payment Method */}
+            {/* Payment Method: Cash on Delivery and/or online (Razorpay), as switched on in admin */}
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
               Payment Method
             </Text>
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.primary,
-                  borderWidth: 1.5,
-                  borderRadius: theme.cardRadius,
-                },
-              ]}
-            >
-              <View style={styles.addrRow}>
-                <Ionicons
-                  name="cash-outline"
-                  size={20}
-                  color={theme.primary}
-                />
-                <Text style={[styles.addrName, { color: theme.text }]}>
-                  Cash on Delivery (Pay on delivery)
-                </Text>
-              </View>
-              {cod && !cod.cod_available && (
-                <Text style={{ fontSize: 12, color: '#B45309', marginTop: 6 }}>
-                  {cod.message ||
-                    'Cash on Delivery is not available for some items in your cart.'}
-                  {'\n'}Please remove those items to place the order.
-                </Text>
-              )}
-            </View>
+            {codOn ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setPaymentMode('cod')}
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: paymentMode === 'cod' ? theme.primary : theme.border,
+                    borderWidth: paymentMode === 'cod' ? 1.5 : 1,
+                    borderRadius: theme.cardRadius,
+                  },
+                ]}
+              >
+                <View style={styles.addrRow}>
+                  <Ionicons
+                    name={paymentMode === 'cod' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={paymentMode === 'cod' ? theme.primary : theme.textMuted}
+                  />
+                  <Ionicons name="cash-outline" size={20} color={theme.primary} />
+                  <Text style={[styles.addrName, { color: theme.text }]}>
+                    Cash on Delivery
+                  </Text>
+                </View>
+                {cod && !cod.cod_available && (
+                  <Text style={{ fontSize: 12, color: '#B45309', marginTop: 6 }}>
+                    {cod.message ||
+                      'Cash on Delivery is not available for some items in your cart.'}
+                    {onlineGateway ? '\nPlease pay online instead.' : '\nPlease remove those items to place the order.'}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            ) : null}
+            {onlineGateway ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setPaymentMode('online')}
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: paymentMode === 'online' ? theme.primary : theme.border,
+                    borderWidth: paymentMode === 'online' ? 1.5 : 1,
+                    borderRadius: theme.cardRadius,
+                  },
+                ]}
+              >
+                <View style={styles.addrRow}>
+                  <Ionicons
+                    name={paymentMode === 'online' ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={paymentMode === 'online' ? theme.primary : theme.textMuted}
+                  />
+                  <Ionicons name="card-outline" size={20} color={theme.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.addrName, { color: theme.text }]}>Pay Online</Text>
+                    <Text style={{ fontSize: 12, color: theme.textMuted }}>
+                      UPI, Cards, Netbanking ({onlineGateway.additional_datas?.gateway_title || 'Razorpay'})
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ) : null}
 
             {/* Order Note */}
             <Text style={[styles.sectionTitle, { color: theme.text }]}>
@@ -588,21 +674,23 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </View>
             <TouchableOpacity
-              disabled={placing || (cod !== null && !cod.cod_available)}
+              disabled={placing || (paymentMode === 'cod' && cod !== null && !cod.cod_available)}
               onPress={handlePlaceOrder}
               style={[
                 styles.placeBtn,
                 {
                   backgroundColor: theme.primary,
                   borderRadius: theme.cardRadius,
-                  opacity: cod !== null && !cod.cod_available ? 0.5 : 1,
+                  opacity: paymentMode === 'cod' && cod !== null && !cod.cod_available ? 0.5 : 1,
                 },
               ]}
             >
               {placing ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.btnText}>Place Order</Text>
+                <Text style={styles.btnText}>
+                  {paymentMode === 'online' ? 'Pay & Place Order' : 'Place Order'}
+                </Text>
               )}
             </TouchableOpacity>
           </View>

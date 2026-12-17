@@ -48,6 +48,7 @@ export const ENDPOINTS = {
   SHIPPING_CHOOSE: '/shipping-method/choose-for-order',
   SHIPPING_CHOSEN: '/shipping-method/chosen',
   ORDER_PLACE: '/customer/order/place',
+  DIGITAL_PAYMENT: '/digital-payment',
   ORDER_LIST: '/customer/order/list',
   ORDER_DETAILS: '/customer/order/details',
   ORDER_CANCEL: '/order/cancel-order',

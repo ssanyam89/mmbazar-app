@@ -40,6 +40,10 @@ export interface AppConfig {
   loyalty_point_status: number;
   cash_on_delivery: boolean;
   digital_payment: boolean;
+  /** active online gateways from Admin -> Payment methods (e.g. razor_pay) */
+  payment_methods?: { key_name: string; additional_datas?: { gateway_title?: string; gateway_image?: string } }[];
+  /** false = customers don't choose a shipping method (same switch as the website) */
+  shipping_method_selection?: boolean;
   free_delivery_status?: number;
   free_delivery_over_amount?: number;
   announcement?: {

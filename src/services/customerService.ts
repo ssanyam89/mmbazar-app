@@ -292,3 +292,46 @@ export async function submitReturnRequest(payload: {
     }),
   });
 }
+
+/** Where the payment page sends the customer back to the app (see app.json "scheme"). */
+export const PAYMENT_RETURN_URL = 'mmbazar://payment-result';
+
+/**
+ * Starts an online payment (Razorpay etc.) for the current cart.
+ * Returns the payment page link; the order is created by the server after a successful payment.
+ */
+export async function startOnlinePayment(params: {
+  paymentMethod: string;
+  customerId: number | string;
+  isGuest: boolean;
+  address_id: number;
+  billing_address_id?: number;
+  order_note?: string;
+  coupon_code?: string;
+  coupon_discount?: number;
+}): Promise<string> {
+  const guestId = await getOrCreateGuestId();
+  const res = await apiRequest<{ redirect_link?: string }>(ENDPOINTS.DIGITAL_PAYMENT, {
+    method: 'POST',
+    body: JSON.stringify({
+      payment_method: params.paymentMethod,
+      // 'web' lets the server send the customer back to PAYMENT_RETURN_URL after paying
+      payment_platform: 'web',
+      payment_request_from: 'app',
+      external_redirect_link: PAYMENT_RETURN_URL,
+      customer_id: params.isGuest ? guestId : params.customerId,
+      is_guest: params.isGuest ? 1 : 0,
+      guest_id: guestId,
+      address_id: params.address_id,
+      billing_address_id: params.billing_address_id ?? params.address_id,
+      order_note: params.order_note || '',
+      coupon_code: params.coupon_code || '',
+      coupon_discount: params.coupon_discount || 0,
+    }),
+  });
+  // the server sends back the checkout page instead of a payment link when the profile has no phone number
+  if (!res?.redirect_link || !/^https?:\/\//.test(res.redirect_link) || /\/checkout-payment/.test(res.redirect_link)) {
+    throw new Error('Could not start online payment. Please check your phone number in profile and try again.');
+  }
+  return res.redirect_link;
+}

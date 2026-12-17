@@ -23,12 +23,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-image"
+      "expo-image",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
         "projectId": "65dddfe3-78cb-478d-a9f3-4a2a3488a30d"
       }
-    }
+    },
+    "scheme": "mmbazar"
   }
 }
