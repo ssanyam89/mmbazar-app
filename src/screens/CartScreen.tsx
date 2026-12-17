@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
@@ -25,9 +26,11 @@ import {
   updateCartQuantity,
 } from '../services/cartService';
 import { formatPrice, resolveImageUrl } from '../utils/format';
+import { addToCart } from '../services/productService';
 
 export const CartScreen: React.FC = () => {
   const { config, theme } = useAppConfig();
+  const { showToast } = useToast();
   const { isLoggedIn } = useAuth();
   const { refreshCartCount } = useCart();
   const navigation =
@@ -57,44 +60,56 @@ export const CartScreen: React.FC = () => {
     }, [loadCart])
   );
 
+  // Blinkit-style: quantity changes and removals happen instantly, no pop-ups
+  const removeItem = async (item: CartItem) => {
+    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    try {
+      setBusyId(item.id);
+      await removeFromCart(item.id);
+      showToast({
+        type: 'info',
+        message: 'Removed from cart',
+        // items without size/colour can be put back with one tap
+        ...(item.variant
+          ? {}
+          : {
+              actionLabel: 'Undo',
+              onAction: async () => {
+                try {
+                  await addToCart({ id: item.product_id, quantity: Number(item.quantity || 1) });
+                } finally {
+                  loadCart();
+                }
+              },
+            }),
+      });
+    } catch (err) {
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not remove item' });
+    } finally {
+      setBusyId(null);
+      loadCart();
+    }
+  };
+
   const handleQtyChange = async (item: CartItem, nextQty: number) => {
-    if (nextQty < 1) return;
+    if (nextQty < 1) {
+      await removeItem(item);
+      return;
+    }
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, quantity: nextQty } : i)));
     try {
       setBusyId(item.id);
       await updateCartQuantity(item.id, nextQty);
-      await loadCart();
     } catch (err) {
-      Alert.alert(
-        'Error',
-        err instanceof Error ? err.message : 'Could not update quantity'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not update quantity' });
     } finally {
       setBusyId(null);
+      loadCart();
     }
   };
 
   const handleRemove = (item: CartItem) => {
-    Alert.alert('Remove Item', `Remove "${item.name}" from cart?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setBusyId(item.id);
-            await removeFromCart(item.id);
-            await loadCart();
-          } catch (err) {
-            Alert.alert(
-              'Error',
-              err instanceof Error ? err.message : 'Could not remove item'
-            );
-          } finally {
-            setBusyId(null);
-          }
-        },
-      },
-    ]);
+    removeItem(item);
   };
 
   const summary = useMemo(() => {
@@ -233,16 +248,17 @@ export const CartScreen: React.FC = () => {
                         ]}
                       >
                         <TouchableOpacity
-                          disabled={busyId === item.id || item.quantity <= 1}
+                          disabled={busyId === item.id}
                           onPress={() =>
                             handleQtyChange(item, item.quantity - 1)
                           }
                           style={styles.stepBtn}
+                          accessibilityLabel={item.quantity <= 1 ? 'Remove item' : 'Decrease quantity'}
                         >
                           <Ionicons
-                            name="remove"
+                            name={item.quantity <= 1 ? 'trash-outline' : 'remove'}
                             size={16}
-                            color={theme.text}
+                            color={item.quantity <= 1 ? '#DC2626' : theme.text}
                           />
                         </TouchableOpacity>
                         <Text style={[styles.qtyText, { color: theme.text }]}>

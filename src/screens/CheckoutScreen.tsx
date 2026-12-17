@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAddress } from '../context/AddressContext';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
 import {
@@ -36,6 +37,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Checkout'>;
 
 export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   const { config, theme } = useAppConfig();
+  const { showToast } = useToast();
   const { refreshCartCount } = useCart();
   const { selectedAddress, loading: addrLoading, refreshAddresses } =
     useAddress();
@@ -157,7 +159,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     }
 
     if (cartItems.length === 0) {
-      Alert.alert('Cart Empty', 'Your cart has no items.');
+      showToast({ type: 'error', message: 'Your cart has no items.' });
       return;
     }
 
@@ -170,17 +172,10 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
         coupon_discount: couponDiscount,
       });
       await refreshCartCount();
-      Alert.alert('Order Placed!', 'Your order has been placed successfully.', [
-        {
-          text: 'View Orders',
-          onPress: () => navigation.replace('Orders'),
-        },
-      ]);
+      showToast({ type: 'success', message: 'Order placed successfully!' });
+      navigation.replace('Orders');
     } catch (err) {
-      Alert.alert(
-        'Order Failed',
-        err instanceof Error ? err.message : 'Could not place order'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not place order' });
     } finally {
       setPlacing(false);
     }
@@ -407,18 +402,12 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                     const res = await applyCoupon(couponCode);
                     const disc = Number(res?.coupon_discount || 0);
                     setCouponDiscount(disc);
-                    Alert.alert(
-                      'Coupon Applied',
-                      `Savings: ${formatPrice(disc, config)}`
-                    );
+                    showToast({ type: 'success', message: `Savings: ${formatPrice(disc, config)}` });
                   } catch (err) {
                     setCouponDiscount(0);
-                    Alert.alert(
-                      'Invalid Coupon',
-                      err instanceof Error
+                    showToast({ type: 'error', message: err instanceof Error
                         ? err.message
-                        : 'Could not apply coupon'
-                    );
+                        : 'Could not apply coupon' });
                   } finally {
                     setApplyingCoupon(false);
                   }

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { updateProfile } from '../services/customerService';
@@ -21,6 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProfileEdit'>;
 
 export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
   const { theme } = useAppConfig();
+  const { showToast } = useToast();
   const { user, refreshUser } = useAuth();
 
   const [fName, setFName] = useState(user?.f_name || '');
@@ -31,11 +32,11 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleSave = async () => {
     if (!fName.trim() || !lName.trim() || !phone.trim()) {
-      Alert.alert('Invalid Input', 'First name, last name and phone are required.');
+      showToast({ type: 'error', message: 'First name, last name and phone are required.' });
       return;
     }
     if (password && password.length < 6) {
-      Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
+      showToast({ type: 'error', message: 'Password must be at least 6 characters.' });
       return;
     }
 
@@ -48,14 +49,10 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
         ...(password ? { password } : {}),
       });
       await refreshUser();
-      Alert.alert('Success', 'Profile updated successfully!', [
-        { text: 'OK', onPress: () => navigation.goBack() },
-      ]);
+      showToast({ type: 'success', message: 'Profile updated' });
+      navigation.goBack();
     } catch (err) {
-      Alert.alert(
-        'Error',
-        err instanceof Error ? err.message : 'Could not update profile'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not update profile' });
     } finally {
       setSaving(false);
     }

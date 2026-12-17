@@ -13,6 +13,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { RootStackParamList } from '../navigation/types';
 import {
   cancelOrder,
@@ -34,6 +35,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'OrderDetails'>;
 export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   const { orderId, orderStatus } = route.params;
   const { config, theme } = useAppConfig();
+  const { showToast } = useToast();
 
   const [items, setItems] = useState<OrderDetailItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -190,12 +192,9 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
           setItems((prev) =>
             prev.map((it) => (it.id === id ? { ...it, refund_request: 1 } : it))
           );
-          Alert.alert(
-            'Request sent',
-            type === 'exchange'
+          showToast({ type: 'success', message: type === 'exchange'
               ? 'Your exchange request has been sent. We will contact you soon.'
-              : 'Your return request has been sent. We will contact you soon.'
-          );
+              : 'Your return request has been sent. We will contact you soon.' });
         }}
       />
 
@@ -223,18 +222,13 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
                       try {
                         setCanceling(true);
                         await cancelOrder(orderId);
-                        Alert.alert(
-                          'Cancelled',
-                          'Order has been cancelled.',
-                          [{ text: 'OK', onPress: () => navigation.goBack() }]
-                        );
+                        showToast({ type: 'success', message: `Order #${orderId} cancelled` });
+                        navigation.goBack();
                       } catch (err) {
-                        Alert.alert(
-                          'Error',
-                          err instanceof Error
-                            ? err.message
-                            : 'Could not cancel order'
-                        );
+                        showToast({
+                          type: 'error',
+                          message: err instanceof Error ? err.message : 'Could not cancel order',
+                        });
                       } finally {
                         setCanceling(false);
                       }

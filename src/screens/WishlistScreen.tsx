@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -15,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import {
@@ -30,6 +30,7 @@ import {
 
 export const WishlistScreen: React.FC = () => {
   const { config, theme } = useAppConfig();
+  const { showToast } = useToast();
   const { isLoggedIn } = useAuth();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -67,10 +68,7 @@ export const WishlistScreen: React.FC = () => {
       await removeFromWishlist(productId);
       await loadWishlist();
     } catch (err) {
-      Alert.alert(
-        'Error',
-        err instanceof Error ? err.message : 'Could not remove item'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not remove item' });
     }
   };
 

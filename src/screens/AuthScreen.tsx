@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 
@@ -22,6 +22,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const { config, theme } = useAppConfig();
+  const { showToast } = useToast();
   const { login, register, sendEmailOtp, verifyEmailOtp, forgotPassword } =
     useAuth();
 
@@ -60,18 +61,12 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   /** Sends the OTP and switches to the OTP step. */
   const startEmailOtp = async (targetEmail?: string) => {
     if (!targetEmail) {
-      Alert.alert(
-        'Verification Required',
-        'Please sign in with your email address to verify your account.'
-      );
+      showToast({ type: 'info', message: 'Please sign in with your email address to verify your account.' });
       return;
     }
     const active = await sendEmailOtp(targetEmail);
     if (!active) {
-      Alert.alert(
-        'Verification Unavailable',
-        'Email verification is not enabled right now. Please contact support.'
-      );
+      showToast({ type: 'error', message: 'Email verification is not enabled right now. Please contact support.' });
       return;
     }
     setOtpEmail(targetEmail);
@@ -82,7 +77,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const handleVerifyOtp = async () => {
     if (!/^\d{4,6}$/.test(otp.trim())) {
-      Alert.alert('Invalid OTP', 'Please enter the 6-digit code from your email.');
+      showToast({ type: 'error', message: 'Please enter the 6-digit code from your email.' });
       return;
     }
     try {
@@ -90,10 +85,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
       await verifyEmailOtp(otpEmail, otp);
       navigation.goBack();
     } catch (err) {
-      Alert.alert(
-        'Verification Failed',
-        err instanceof Error ? err.message : 'OTP is not matched'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'OTP is not matched' });
     } finally {
       setSubmitting(false);
     }
@@ -105,12 +97,9 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
       setSubmitting(true);
       await sendEmailOtp(otpEmail);
       setResendIn(60);
-      Alert.alert('OTP Sent', `A new code was sent to ${maskEmail(otpEmail)}.`);
+      showToast({ type: 'success', message: `A new code was sent to ${maskEmail(otpEmail)}.` });
     } catch (err) {
-      Alert.alert(
-        'Could Not Resend',
-        err instanceof Error ? err.message : 'Please try again later.'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Please try again later.' });
     } finally {
       setSubmitting(false);
     }
@@ -119,19 +108,16 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const handleForgot = async () => {
     const value = forgotEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      Alert.alert('Invalid Email', 'Please enter the email you registered with.');
+      showToast({ type: 'error', message: 'Please enter the email you registered with.' });
       return;
     }
     try {
       setSubmitting(true);
       const message = await forgotPassword(value);
-      Alert.alert('Check Your Email', message);
+      showToast({ type: 'info', message: message });
       setMode('login');
     } catch (err) {
-      Alert.alert(
-        'Request Failed',
-        err instanceof Error ? err.message : 'Could not send reset link'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not send reset link' });
     } finally {
       setSubmitting(false);
     }
@@ -140,10 +126,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const handleSubmit = async () => {
     if (mode === 'login') {
       if (!emailOrPhone.trim() || password.length < 6) {
-        Alert.alert(
-          'Invalid Input',
-          'Please enter email/phone and password (min 6 characters).'
-        );
+        showToast({ type: 'error', message: 'Please enter email/phone and password (min 6 characters).' });
         return;
       }
       try {
@@ -155,10 +138,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
           navigation.goBack();
         }
       } catch (err) {
-        Alert.alert(
-          'Login Failed',
-          err instanceof Error ? err.message : 'Invalid credentials'
-        );
+        showToast({ type: 'error', message: err instanceof Error ? err.message : 'Invalid credentials' });
       } finally {
         setSubmitting(false);
       }
@@ -172,10 +152,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
       !phone.trim() ||
       password.length < 6
     ) {
-      Alert.alert(
-        'Invalid Input',
-        'Please fill all fields and use a password of at least 6 characters.'
-      );
+      showToast({ type: 'error', message: 'Please fill all fields and use a password of at least 6 characters.' });
       return;
     }
 
@@ -194,10 +171,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
         navigation.goBack();
       }
     } catch (err) {
-      Alert.alert(
-        'Registration Failed',
-        err instanceof Error ? err.message : 'Could not create account'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not create account' });
     } finally {
       setSubmitting(false);
     }

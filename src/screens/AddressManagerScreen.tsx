@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAddress } from '../context/AddressContext';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { RootStackParamList } from '../navigation/types';
 import {
   addAddress,
@@ -32,6 +33,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
 }) => {
   const selectMode = route.params?.selectMode ?? false;
   const { theme } = useAppConfig();
+  const { showToast } = useToast();
   const { addresses, selectedAddress, loading, refreshAddresses, selectAddress } =
     useAddress();
 
@@ -81,7 +83,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
       !city.trim() ||
       !zip.trim()
     ) {
-      Alert.alert('Missing Fields', 'Please fill in all address fields.');
+      showToast({ type: 'error', message: 'Please fill in all address fields.' });
       return;
     }
 
@@ -108,10 +110,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
       resetForm();
       await refreshAddresses();
     } catch (err) {
-      Alert.alert(
-        'Error',
-        err instanceof Error ? err.message : 'Could not save address'
-      );
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not save address' });
     } finally {
       setSaving(false);
     }
@@ -131,10 +130,10 @@ export const AddressManagerScreen: React.FC<Props> = ({
               await deleteAddress(item.id);
               await refreshAddresses();
             } catch (err) {
-              Alert.alert(
-                'Error',
-                err instanceof Error ? err.message : 'Could not delete address'
-              );
+              showToast({
+                type: 'error',
+                message: err instanceof Error ? err.message : 'Could not delete address',
+              });
             }
           },
         },
