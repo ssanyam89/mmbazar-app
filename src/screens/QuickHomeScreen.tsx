@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAddress } from '../context/AddressContext';
+import { useAuth } from '../context/AuthContext';
 import { useAppConfig } from '../context/AppConfigContext';
 import { ProductListMode, RootStackParamList } from '../navigation/types';
 import { ProductCard } from '../components/ProductCard';
@@ -122,6 +123,16 @@ export const QuickHomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { config, theme, refreshConfig } = useAppConfig();
   const { selectedAddress } = useAddress();
+  const { isLoggedIn, user } = useAuth();
+  // "Sanyam Sharma" -> "SS"; guests see the person icon
+  const initials = isLoggedIn
+    ? [user?.f_name, user?.l_name]
+        .map((n) => (n || '').trim().charAt(0))
+        .filter(Boolean)
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
+    : '';
 
   const [data, setData] = useState<HomeData>(EMPTY);
   const [ready, setReady] = useState(false);
@@ -259,10 +270,14 @@ export const QuickHomeScreen: React.FC = () => {
           </View>
           <TouchableOpacity
             onPress={() => navigation.navigate('MainTabs', { screen: 'Account' })}
-            style={[styles.accountBtn, { backgroundColor: theme.background }]}
+            style={[styles.accountBtn, { backgroundColor: initials ? theme.primary : theme.background }]}
             accessibilityLabel="Account"
           >
-            <Ionicons name="person" size={18} color={theme.text} />
+            {initials ? (
+              <Text style={styles.initials}>{initials}</Text>
+            ) : (
+              <Ionicons name="person" size={18} color={theme.text} />
+            )}
           </TouchableOpacity>
         </TouchableOpacity>
 
@@ -271,7 +286,7 @@ export const QuickHomeScreen: React.FC = () => {
           onPress={() => navigation.navigate('ProductList', { title: 'Search products', mode: 'search' })}
           style={[styles.search, { backgroundColor: theme.background, borderColor: theme.border }]}
         >
-          <Ionicons name="search" size={18} color={theme.textMuted} />
+          <Ionicons name="search" size={16} color={theme.textMuted} />
           <Text style={[styles.searchText, { color: theme.textMuted }]}>Search for products...</Text>
         </TouchableOpacity>
       </View>
@@ -450,7 +465,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   announcement: { paddingVertical: 6, paddingHorizontal: 12 },
   announcementText: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  header: { paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, borderBottomWidth: 1, gap: 8 },
+  header: { paddingHorizontal: PAD, paddingTop: 6, paddingBottom: 8, borderBottomWidth: 1, gap: 6 },
   deliveryRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   deliveryTitle: { fontSize: 17, fontWeight: '800' },
   deliveryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -460,15 +475,16 @@ const styles = StyleSheet.create({
   deliveryAddr: { fontSize: 12.5, flexShrink: 1 },
   accountBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   search: {
-    height: 44,
-    borderRadius: 12,
+    height: 38,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
-  searchText: { fontSize: 14 },
+  searchText: { fontSize: 13 },
+  initials: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 0.5 },
   hero: { aspectRatio: 2, overflow: 'hidden', backgroundColor: '#E5E7EB' },
   fill: { width: '100%', height: '100%' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 8 },
