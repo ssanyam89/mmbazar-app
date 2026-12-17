@@ -1,40 +1,60 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
-import { formatPrice } from '../utils/format';
+import { resolveImageUrl } from '../utils/format';
 
-/** Floating "N items · ₹total  View cart" bar, same as the website's Quick Commerce theme. */
+/**
+ * Small floating "View cart" pill (Blinkit style): up to 3 product photos,
+ * "View cart" + item count, and an arrow. Sits centred above the bottom bar.
+ */
 export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { config, theme, activeTheme } = useAppConfig();
-  const { cartCount, cartTotal } = useCart();
+  const { cartCount, items } = useCart();
 
   if (activeTheme !== 'quick_commerce' || cartCount <= 0) return null;
+
+  // newest items first, max 3 photos
+  const thumbs = [...items]
+    .reverse()
+    .map((i) => resolveImageUrl(i.thumbnail_full_url, config?.base_urls?.product_thumbnail_url, i.thumbnail))
+    .filter((u): u is string => !!u)
+    .slice(0, 3);
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => navigation.navigate('MainTabs', { screen: 'Cart' })}
-        style={[styles.bar, { backgroundColor: theme.primary }]}
-        accessibilityLabel="View cart"
+        style={[styles.pill, { backgroundColor: theme.primary }]}
+        accessibilityLabel={`View cart, ${cartCount} items`}
       >
-        <View style={styles.iconBox}>
-          <Ionicons name="cart" size={20} color="#FFFFFF" />
-        </View>
-        <View style={{ flex: 1 }}>
+        {thumbs.length ? (
+          <View style={[styles.thumbs, { width: 26 + (thumbs.length - 1) * 14 }]}>
+            {thumbs.map((uri, i) => (
+              <View key={uri + i} style={[styles.thumbWrap, { left: i * 14, zIndex: 3 - i }]}>
+                <Image source={{ uri }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Ionicons name="cart" size={18} color="#FFFFFF" />
+        )}
+        <View>
+          <Text style={styles.title}>View cart</Text>
           <Text style={styles.count}>
             {cartCount} {cartCount === 1 ? 'item' : 'items'}
           </Text>
-          <Text style={styles.total}>{formatPrice(cartTotal, config)}</Text>
         </View>
-        <Text style={styles.view}>View cart</Text>
-        <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+        <View style={styles.arrow}>
+          <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+        </View>
       </TouchableOpacity>
     </View>
   );
@@ -43,31 +63,45 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
-  bar: {
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 8,
+    borderRadius: 999,
     elevation: 6,
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+  thumbs: { height: 26 },
+  thumbWrap: {
+    position: 'absolute',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  thumb: { width: '100%', height: '100%' },
+  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', lineHeight: 16 },
+  count: { color: '#FFFFFF', fontSize: 11, fontWeight: '600', opacity: 0.85, lineHeight: 13 },
+  arrow: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 2,
   },
-  count: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', opacity: 0.9 },
-  total: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  view: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 });
