@@ -45,8 +45,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
   const [addressLine, setAddressLine] = useState('');
-  const [village, setVillage] = useState('');
-  const [city, setCity] = useState('');
+  // one optional field: Village / City / Locality (saved as the address city)
+  const [locality, setLocality] = useState('');
   const [zip, setZip] = useState('');
   const [country, setCountry] = useState('India');
 
@@ -56,8 +56,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName('');
     setPhone('');
     setAddressLine('');
-    setVillage('');
-    setCity('');
+    setLocality('');
     setZip('');
     setCountry('India');
   };
@@ -68,8 +67,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName(item.contact_person_name || '');
     setPhone(item.phone || '');
     setAddressLine(item.address || '');
-    setVillage(item.village || '');
-    setCity(item.city || '');
+    setLocality([item.village, item.city].filter((v) => v && String(v).trim()).join(', '));
     setZip(item.zip || '');
     setCountry(item.country || 'India');
     setShowForm(true);
@@ -80,7 +78,6 @@ export const AddressManagerScreen: React.FC<Props> = ({
       !contactName.trim() ||
       !phone.trim() ||
       !addressLine.trim() ||
-      !city.trim() ||
       !zip.trim()
     ) {
       showToast({ type: 'error', message: 'Please fill in all address fields.' });
@@ -93,8 +90,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
         contact_person_name: contactName.trim(),
         address_type: addressType,
         address: addressLine.trim(),
-        village: village.trim(),
-        city: city.trim(),
+        village: '',
+        city: locality.trim(),
         zip: zip.trim(),
         country: country.trim() || 'India',
         phone: phone.trim(),
@@ -277,9 +274,9 @@ export const AddressManagerScreen: React.FC<Props> = ({
                 ]}
               />
               <TextInput
-                value={village}
-                onChangeText={setVillage}
-                placeholder="Village / Locality (optional)"
+                value={locality}
+                onChangeText={setLocality}
+                placeholder="Village / City / Locality (optional)"
                 placeholderTextColor={theme.textMuted}
                 style={[
                   styles.input,
@@ -288,17 +285,6 @@ export const AddressManagerScreen: React.FC<Props> = ({
               />
               <View style={styles.row}>
                 <TextInput
-                  value={city}
-                  onChangeText={setCity}
-                  placeholder="City"
-                  placeholderTextColor={theme.textMuted}
-                  style={[
-                    styles.input,
-                    styles.half,
-                    { color: theme.text, borderColor: theme.border },
-                  ]}
-                />
-                <TextInput
                   value={zip}
                   onChangeText={setZip}
                   placeholder="PIN Code"
@@ -306,7 +292,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   keyboardType="number-pad"
                   style={[
                     styles.input,
-                    styles.half,
+                    { flex: 1 },
                     { color: theme.text, borderColor: theme.border },
                   ]}
                 />
@@ -454,7 +440,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   {item.contact_person_name}
                 </Text>
                 <Text style={{ fontSize: 13, color: theme.textMuted }}>
-                  {item.address}, {item.village ? `${item.village}, ` : ''}{item.city} - {item.zip}, {item.country}
+                  {[item.address, item.village, item.city].filter((v) => v && String(v).trim()).join(', ')} - {item.zip}, {item.country}
                 </Text>
                 <Text style={{ fontSize: 12, color: theme.textMuted }}>
                   Phone: {item.phone}

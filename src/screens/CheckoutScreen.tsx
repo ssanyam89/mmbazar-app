@@ -319,10 +319,10 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                       {String(selectedAddress.address_type || 'home').toUpperCase()})
                     </Text>
                     <Text style={{ fontSize: 12, color: theme.textMuted }}>
-                      {selectedAddress.address},{' '}
-                      {selectedAddress.village ? `${selectedAddress.village}, ` : ''}
-                      {selectedAddress.city} -{' '}
-                      {selectedAddress.zip}, {selectedAddress.country}
+                      {[selectedAddress.address, selectedAddress.village, selectedAddress.city]
+                        .filter((v) => v && String(v).trim())
+                        .join(', ')}{' '}
+                      - {selectedAddress.zip}, {selectedAddress.country}
                     </Text>
                     <Text style={{ fontSize: 12, color: theme.textMuted }}>
                       Phone: {selectedAddress.phone}

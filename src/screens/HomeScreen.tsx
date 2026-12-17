@@ -715,7 +715,7 @@ const ClassicHomeScreen: React.FC = () => {
             numberOfLines={1}
           >
             {selectedAddress
-              ? `Delivering to ${selectedAddress.city} (${selectedAddress.zip})`
+              ? `Delivering to ${selectedAddress.city || selectedAddress.village || 'your address'} (${selectedAddress.zip})`
               : 'Select Delivery Location'}
           </Text>
           <View
