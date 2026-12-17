@@ -15,6 +15,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/ProductCard';
@@ -48,6 +49,7 @@ function stripHtml(html?: string): string {
 export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   const { slug, initialProduct } = route.params;
   const { config, theme, activeTheme } = useAppConfig();
+  const { showToast } = useToast();
   const { isLoggedIn } = useAuth();
   const { refreshCartCount } = useCart();
 
@@ -186,7 +188,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
   const handleAddToCart = async (goToCheckout = false) => {
     if (!product) return;
     if (product.product_type !== 'digital' && availableStock < quantity) {
-      Alert.alert('Out of Stock', 'Requested quantity is not available.');
+      showToast({ type: 'error', message: 'Only a few left: this quantity is not available', bottomOffset: 100 });
       return;
     }
 
@@ -207,15 +209,23 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
         navigation.navigate('Checkout');
         return;
       }
-      Alert.alert(
-        res.status === 1 ? 'Added to Cart' : 'Cart',
-        res.message || 'Product added to your cart!'
-      );
+      if (res.status === 1) {
+        showToast({
+          type: 'success',
+          message: quantity > 1 ? `${quantity} items added to cart` : 'Added to cart',
+          actionLabel: 'View cart',
+          onAction: () => navigation.navigate('MainTabs', { screen: 'Cart' }),
+          bottomOffset: 100,
+        });
+      } else {
+        showToast({ type: 'error', message: res.message || 'Could not add to cart', bottomOffset: 100 });
+      }
     } catch (err) {
-      Alert.alert(
-        'Error',
-        err instanceof Error ? err.message : 'Could not add to cart'
-      );
+      showToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not add to cart',
+        bottomOffset: 100,
+      });
     } finally {
       setAdding(false);
     }
@@ -257,15 +267,18 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
               if (wishlisted) {
                 await removeFromWishlist(product.id);
                 setWishlisted(false);
+                showToast({ type: 'info', message: 'Removed from wishlist', bottomOffset: 100 });
               } else {
                 await addToWishlist(product.id);
                 setWishlisted(true);
+                showToast({ type: 'success', message: 'Added to wishlist', bottomOffset: 100 });
               }
             } catch (err) {
-              Alert.alert(
-                'Wishlist',
-                err instanceof Error ? err.message : 'Could not update wishlist'
-              );
+              showToast({
+                type: 'error',
+                message: err instanceof Error ? err.message : 'Could not update wishlist',
+                bottomOffset: 100,
+              });
             }
           }}
         >

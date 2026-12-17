@@ -7,7 +7,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Alert } from 'react-native';
 import {
   CartItem,
   fetchCart,
@@ -19,6 +18,7 @@ import { ProductItem } from '../types/config';
 import { getDiscountedPrice } from '../utils/format';
 import { readCache, writeCache } from '../utils/cache';
 import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
 
 /** One line per product without variants: what the ADD / − + buttons need. */
 export interface CartLine {
@@ -59,6 +59,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { token } = useAuth();
+  const { showToast } = useToast();
   const [items, setItems] = useState<CartItem[]>([]);
   // optimistic quantities shown on the buttons while the server catches up
   const [lines, setLines] = useState<Record<number, CartLine>>({});
@@ -116,14 +117,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
           scheduleSync();
         } catch (err) {
           pending.current -= 1;
-          Alert.alert('Cart', err instanceof Error ? err.message : 'Could not update the cart');
+          showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not update the cart' });
           await refreshCartCount(); // put the real quantities back
         }
       });
       queue.current = next;
       return next;
     },
-    [refreshCartCount, scheduleSync]
+    [refreshCartCount, scheduleSync, showToast]
   );
 
   const addProduct = useCallback(
