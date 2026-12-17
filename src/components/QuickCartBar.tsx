@@ -36,15 +36,15 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
         accessibilityLabel={`View cart, ${cartCount} items`}
       >
         {thumbs.length ? (
-          <View style={[styles.thumbs, { width: 26 + (thumbs.length - 1) * 14 }]}>
+          <View style={[styles.thumbs, { width: 34 + (thumbs.length - 1) * 18 }]}>
             {thumbs.map((uri, i) => (
-              <View key={uri + i} style={[styles.thumbWrap, { left: i * 14, zIndex: 3 - i }]}>
+              <View key={uri + i} style={[styles.thumbWrap, { left: i * 18, zIndex: 3 - i }]}>
                 <Image source={{ uri }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
               </View>
             ))}
           </View>
         ) : (
-          <Ionicons name="cart" size={18} color="#FFFFFF" />
+          <Ionicons name="cart" size={22} color="#FFFFFF" />
         )}
         <View>
           <Text style={styles.title}>View cart</Text>
@@ -53,7 +53,7 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
           </Text>
         </View>
         <View style={styles.arrow}>
-          <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+          <Ionicons name="chevron-forward" size={17} color={theme.primary} />
         </View>
       </TouchableOpacity>
     </View>
@@ -70,10 +70,10 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 8,
+    gap: 10,
+    paddingVertical: 10,
+    paddingLeft: 10,
+    paddingRight: 12,
     borderRadius: 999,
     elevation: 6,
     shadowColor: '#000',
@@ -81,24 +81,24 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
   },
-  thumbs: { height: 26 },
+  thumbs: { height: 34 },
   thumbWrap: {
     position: 'absolute',
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
     borderColor: '#FFFFFF',
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
   thumb: { width: '100%', height: '100%' },
-  title: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', lineHeight: 16 },
-  count: { color: '#FFFFFF', fontSize: 11, fontWeight: '600', opacity: 0.85, lineHeight: 13 },
+  title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', lineHeight: 19 },
+  count: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '600', opacity: 0.85, lineHeight: 16 },
   arrow: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
