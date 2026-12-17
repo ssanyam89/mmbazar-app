@@ -36,6 +36,7 @@ import {
 import { BannerItem, CategoryItem, ProductItem } from '../types/config';
 import { readCache, writeCache } from '../utils/cache';
 import { resolveImageUrl } from '../utils/format';
+import { DELIVERY } from '../config/delivery';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PAD = 12;
@@ -238,7 +239,13 @@ export const QuickHomeScreen: React.FC = () => {
           onPress={() => navigation.navigate('AddressManager', { selectMode: true })}
         >
           <View style={{ flex: 1 }}>
-            <Text style={[styles.deliveryTitle, { color: theme.text }]}>Fast delivery</Text>
+            <View style={styles.deliveryTitleRow}>
+              <Text style={[styles.deliveryTitle, { color: theme.text }]}>{DELIVERY.title}</Text>
+              <View style={[styles.etaBadge, { backgroundColor: theme.primaryLight }]}>
+                <Ionicons name="time-outline" size={11} color={theme.primary} />
+                <Text style={[styles.etaBadgeText, { color: theme.primary }]}>{DELIVERY.short}</Text>
+              </View>
+            </View>
             <View style={styles.deliveryAddrRow}>
               <Text style={[styles.deliveryAddr, { color: theme.textMuted }]} numberOfLines={1}>
                 {selectedAddress
@@ -444,6 +451,9 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, borderBottomWidth: 1, gap: 8 },
   deliveryRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   deliveryTitle: { fontSize: 17, fontWeight: '800' },
+  deliveryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  etaBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  etaBadgeText: { fontSize: 11, fontWeight: '800' },
   deliveryAddrRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   deliveryAddr: { fontSize: 12.5, flexShrink: 1 },
   accountBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

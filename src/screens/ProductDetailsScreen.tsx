@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
+import { DELIVERY } from '../config/delivery';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/ProductCard';
@@ -557,7 +558,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
                 <Text style={[styles.sellerTitle, { color: theme.text }]}>
                   {product?.product_type === 'digital'
                     ? 'Instant Digital Delivery'
-                    : 'Estimated Delivery: 1–3 Business Days'}
+                    : `${DELIVERY.title} · ${DELIVERY.short}`}
                 </Text>
                 <Text style={{ fontSize: 12, color: theme.textMuted }}>
                   {Number(config?.free_delivery_status || 0) === 1 &&
@@ -566,7 +567,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
                         Number(config?.free_delivery_over_amount || 0),
                         config
                       )}`
-                    : 'Cash on Delivery available'}
+                    : DELIVERY.detail}
                 </Text>
               </View>
             </View>

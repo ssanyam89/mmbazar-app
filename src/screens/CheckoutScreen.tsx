@@ -36,6 +36,7 @@ import {
   startOnlinePayment,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
+import { DELIVERY } from '../config/delivery';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Checkout'>;
 
@@ -159,7 +160,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   }, [cartItems, couponDiscount, selectedShipping, config]);
 
   const deliveryEta =
-    selectedShipping?.duration || 'Expected Delivery: 1–3 Business Days';
+    selectedShipping?.duration || `${DELIVERY.title}: ${DELIVERY.detail.toLowerCase()}`;
 
   const handlePlaceOrder = async () => {
     if (!selectedAddress?.id) {

@@ -6,6 +6,7 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { ProductItem } from '../types/config';
 import { formatPrice, getDiscountedPrice, resolveImageUrl } from '../utils/format';
+import { DELIVERY } from '../config/delivery';
 
 interface Props {
   product: ProductItem;
@@ -136,6 +137,12 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
       </View>
 
       <View style={styles.body}>
+        {product.product_type !== 'digital' ? (
+          <View style={[styles.eta, { backgroundColor: theme.background }]}>
+            <Ionicons name="time-outline" size={10} color={theme.text} />
+            <Text style={[styles.etaText, { color: theme.text }]}>{DELIVERY.short}</Text>
+          </View>
+        ) : null}
         <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
           {product.name}
         </Text>
@@ -183,6 +190,17 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
   body: { paddingHorizontal: 8, paddingBottom: 8, gap: 2 },
+  eta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    marginBottom: 2,
+  },
+  etaText: { fontSize: 9.5, fontWeight: '800' },
   name: { fontSize: 12.5, fontWeight: '600', minHeight: 32, lineHeight: 16 },
   unit: { fontSize: 11, minHeight: 14 },
   footer: {
