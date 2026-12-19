@@ -37,7 +37,6 @@ import {
 import { BannerItem, CategoryItem, ProductItem } from '../types/config';
 import { readCache, writeCache } from '../utils/cache';
 import { resolveImageUrl } from '../utils/format';
-import { DELIVERY } from '../config/delivery';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PAD = 12;
@@ -252,13 +251,7 @@ export const QuickHomeScreen: React.FC = () => {
           onPress={() => navigation.navigate('AddressManager', { selectMode: true })}
         >
           <View style={{ flex: 1 }}>
-            <View style={styles.deliveryTitleRow}>
-              <Text style={[styles.deliveryTitle, { color: theme.text }]}>{DELIVERY.title}</Text>
-              <View style={[styles.etaBadge, { backgroundColor: theme.primaryLight }]}>
-                <Ionicons name="time-outline" size={11} color={theme.primary} />
-                <Text style={[styles.etaBadgeText, { color: theme.primary }]}>{DELIVERY.short}</Text>
-              </View>
-            </View>
+            <Text style={[styles.deliveryTitle, { color: theme.text }]}>Fast delivery</Text>
             <View style={styles.deliveryAddrRow}>
               <Text style={[styles.deliveryAddr, { color: theme.textMuted }]} numberOfLines={1}>
                 {selectedAddress
