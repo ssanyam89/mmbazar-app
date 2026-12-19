@@ -45,7 +45,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
   const [addressLine, setAddressLine] = useState('');
-  // one optional field: Village / City / Locality (saved as the address city)
+  // Village / City (required, saved as city) + Locality (optional, saved as village)
+  const [city, setCity] = useState('');
   const [locality, setLocality] = useState('');
   const [zip, setZip] = useState('');
   const [country, setCountry] = useState('India');
@@ -56,6 +57,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName('');
     setPhone('');
     setAddressLine('');
+    setCity('');
     setLocality('');
     setZip('');
     setCountry('India');
@@ -67,7 +69,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setContactName(item.contact_person_name || '');
     setPhone(item.phone || '');
     setAddressLine(item.address || '');
-    setLocality([item.village, item.city].filter((v) => v && String(v).trim()).join(', '));
+    setCity(item.city || '');
+    setLocality(item.village || '');
     setZip(item.zip || '');
     setCountry(item.country || 'India');
     setShowForm(true);
@@ -78,6 +81,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
       !contactName.trim() ||
       !phone.trim() ||
       !addressLine.trim() ||
+      !city.trim() ||
       !zip.trim()
     ) {
       showToast({ type: 'error', message: 'Please fill in all address fields.' });
@@ -90,8 +94,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
         contact_person_name: contactName.trim(),
         address_type: addressType,
         address: addressLine.trim(),
-        village: '',
-        city: locality.trim(),
+        village: locality.trim(),
+        city: city.trim(),
         zip: zip.trim(),
         country: country.trim() || 'India',
         phone: phone.trim(),
@@ -274,9 +278,19 @@ export const AddressManagerScreen: React.FC<Props> = ({
                 ]}
               />
               <TextInput
+                value={city}
+                onChangeText={setCity}
+                placeholder="Village / City"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.input,
+                  { color: theme.text, borderColor: theme.border },
+                ]}
+              />
+              <TextInput
                 value={locality}
                 onChangeText={setLocality}
-                placeholder="Village / City / Locality (optional)"
+                placeholder="Locality (optional)"
                 placeholderTextColor={theme.textMuted}
                 style={[
                   styles.input,
