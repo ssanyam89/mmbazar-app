@@ -282,17 +282,17 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
             {/* Delivery Address Card */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                Delivering To
+                Deliver To
               </Text>
-              <TouchableOpacity
-                onPress={() =>
-                  navigation.navigate('AddressManager', { selectMode: true })
-                }
-              >
-                <Text style={{ color: theme.primary, fontWeight: '700' }}>
-                  {selectedAddress ? 'Change' : '+ Add Address'}
-                </Text>
-              </TouchableOpacity>
+              {selectedAddress ? (
+                <TouchableOpacity
+                  onPress={() =>
+                    navigation.navigate('AddressManager', { selectMode: true })
+                  }
+                >
+                  <Text style={{ color: theme.primary, fontWeight: '700' }}>Change</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
 
             {selectedAddress ? (
