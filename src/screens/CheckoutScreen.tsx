@@ -160,7 +160,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   }, [cartItems, couponDiscount, selectedShipping, config]);
 
   const deliveryEta =
-    selectedShipping?.duration || `${DELIVERY.title}: ${DELIVERY.detail.toLowerCase()}`;
+    selectedShipping?.duration || DELIVERY.checkoutBanner;
 
   const handlePlaceOrder = async () => {
     if (!selectedAddress?.id) {
