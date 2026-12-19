@@ -67,7 +67,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setEditingId(item.id);
     setAddressType(item.address_type || 'home');
     setContactName(item.contact_person_name || '');
-    setPhone(item.phone || '');
+    setPhone(String(item.phone || '').replace(/\D/g, '').slice(-10));
     setAddressLine(item.address || '');
     setCity(item.city || '');
     setLocality(item.village || '');
@@ -85,6 +85,10 @@ export const AddressManagerScreen: React.FC<Props> = ({
       !zip.trim()
     ) {
       showToast({ type: 'error', message: 'Please fill in all address fields.' });
+      return;
+    }
+    if (!/^\d{10}$/.test(phone.trim())) {
+      showToast({ type: 'error', message: 'Please enter a valid 10 digit mobile number.' });
       return;
     }
 
@@ -258,10 +262,11 @@ export const AddressManagerScreen: React.FC<Props> = ({
               />
               <TextInput
                 value={phone}
-                onChangeText={setPhone}
-                placeholder="Phone Number"
+                onChangeText={(t) => setPhone(t.replace(/\D/g, '').slice(0, 10))}
+                placeholder="Phone Number (10 digits)"
                 placeholderTextColor={theme.textMuted}
-                keyboardType="phone-pad"
+                keyboardType="number-pad"
+                maxLength={10}
                 style={[
                   styles.input,
                   { color: theme.text, borderColor: theme.border },
