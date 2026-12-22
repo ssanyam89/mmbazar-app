@@ -81,7 +81,7 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
           >
             <Ionicons name="remove" size={16} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.stepQty}>{line.qty}</Text>
+          <Text style={styles.stepQty} maxFontSizeMultiplier={1.15}>{line.qty}</Text>
           <TouchableOpacity
             hitSlop={8}
             style={[styles.stepBtn, !canAddMore && { opacity: 0.4 }]}
@@ -102,9 +102,9 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
           style={[styles.add, { borderColor: theme.primary, backgroundColor: theme.primaryLight }]}
           accessibilityLabel={`Add ${product.name}`}
         >
-          <Text style={[styles.addText, { color: theme.primary }]}>ADD</Text>
+          <Text style={[styles.addText, { color: theme.primary }]} maxFontSizeMultiplier={1.15}>ADD</Text>
         </TouchableOpacity>
-        {needsOptions ? <Text style={[styles.optionsHint, { color: theme.textMuted }]}>options</Text> : null}
+        {needsOptions ? <Text style={[styles.optionsHint, { color: theme.textMuted }]} maxFontSizeMultiplier={1.15}>options</Text> : null}
       </View>
     );
   };
@@ -144,9 +144,25 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
         </Text>
         <View style={styles.footer}>
           <View style={styles.priceCol}>
-            <Text style={[styles.price, { color: theme.text }]}>{formatPrice(price, config)}</Text>
+            <Text
+              style={[styles.price, { color: theme.text }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              maxFontSizeMultiplier={1.15}
+            >
+              {cardPrice(price, config)}
+            </Text>
             {hasDiscount ? (
-              <Text style={[styles.mrp, { color: theme.textMuted }]}>{formatPrice(mrp, config)}</Text>
+              <Text
+                style={[styles.mrp, { color: theme.textMuted }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.15}
+              >
+                {cardPrice(mrp, config)}
+              </Text>
             ) : null}
           </View>
           {renderAction()}
@@ -157,6 +173,11 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
 };
 
 export const QuickProductCard = memo(QuickProductCardBase);
+
+/** Card price: "₹4200" instead of "₹4200.00" so it fits on one line. */
+function cardPrice(amount: number, config: Parameters<typeof formatPrice>[1]): string {
+  return formatPrice(amount, config).replace(/\.0+(?=\D*$)/, '');
+}
 
 const styles = StyleSheet.create({
   card: {
@@ -204,31 +225,31 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   priceCol: { flexShrink: 1 },
-  price: { fontSize: 13, fontWeight: '800' },
-  mrp: { fontSize: 10.5, textDecorationLine: 'line-through' },
+  price: { fontSize: 12, fontWeight: '800' },
+  mrp: { fontSize: 9.5, textDecorationLine: 'line-through' },
   addWrap: { alignItems: 'center', gap: 2 },
   add: {
-    minWidth: 62,
-    height: 32,
+    minWidth: 50,
+    height: 28,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
-  addText: { fontSize: 13, fontWeight: '800' },
+  addText: { fontSize: 12, fontWeight: '800' },
   addDisabled: { backgroundColor: '#F3F4F6' },
   addDisabledText: { fontSize: 9, fontWeight: '700' },
   optionsHint: { fontSize: 9, lineHeight: 10 },
   stepper: {
-    minWidth: 68,
-    height: 32,
+    minWidth: 58,
+    height: 28,
     borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 4,
   },
-  stepBtn: { width: 20, height: 28, alignItems: 'center', justifyContent: 'center' },
-  stepQty: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, minWidth: 16, textAlign: 'center' },
+  stepBtn: { width: 18, height: 26, alignItems: 'center', justifyContent: 'center' },
+  stepQty: { color: '#FFFFFF', fontWeight: '800', fontSize: 12, minWidth: 16, textAlign: 'center' },
 });
