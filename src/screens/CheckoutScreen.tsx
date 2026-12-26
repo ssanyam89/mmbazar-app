@@ -29,6 +29,8 @@ import {
 import {
   applyCoupon,
   chooseShippingMethod,
+  DeliveryQuote,
+  fetchDeliveryCharge,
   fetchShippingMethodsBySeller,
   PAYMENT_RETURN_URL,
   placeCodOrder,
@@ -112,6 +114,28 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     if (!codUsable && onlineGateway) setPaymentMode('online');
   }, [codOn, cod, onlineGateway]);
 
+  // Delivery charge by distance from the nearest store (server decides the amount)
+  const distanceOn = Number(config?.distance_delivery?.status || 0) === 1;
+  const [deliveryQuote, setDeliveryQuote] = useState<DeliveryQuote | null>(null);
+  const selectedAddressKey = selectedAddress
+    ? `${selectedAddress.id}:${selectedAddress.latitude ?? ''}:${selectedAddress.longitude ?? ''}`
+    : '';
+  useEffect(() => {
+    let alive = true;
+    if (!distanceOn || !selectedAddress?.id) {
+      setDeliveryQuote(null);
+      return;
+    }
+    fetchDeliveryCharge(selectedAddress.id)
+      .then((q) => alive && setDeliveryQuote(q))
+      .catch(() => alive && setDeliveryQuote(null));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [distanceOn, selectedAddressKey]);
+  const outOfRange = distanceOn && deliveryQuote?.enabled === true && !deliveryQuote.deliverable;
+
   const selectedShipping = useMemo(
     () =>
       shippingMethods.find((m) => m.id === selectedShippingId) ||
@@ -137,9 +161,15 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
       itemTotal - productDiscount - couponDiscount
     );
 
-    const shippingFee = selectedShipping
-      ? Number(selectedShipping.cost || 0)
-      : itemShipping;
+    const hasPhysical = cartItems.some((item) => item.product_type !== 'digital');
+    const shippingFee =
+      distanceOn && deliveryQuote?.enabled
+        ? hasPhysical
+          ? Number(deliveryQuote.charge || 0)
+          : 0
+        : selectedShipping
+          ? Number(selectedShipping.cost || 0)
+          : itemShipping;
 
     const freeThreshold = Number(config?.free_delivery_over_amount || 0);
     const isFreeDelivery =
@@ -157,7 +187,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
       isFreeDelivery,
       toPay,
     };
-  }, [cartItems, couponDiscount, selectedShipping, config]);
+  }, [cartItems, couponDiscount, selectedShipping, config, distanceOn, deliveryQuote]);
 
   const deliveryEta =
     selectedShipping?.duration || DELIVERY.checkoutBanner;
@@ -181,6 +211,11 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
 
     if (cartItems.length === 0) {
       showToast({ type: 'error', message: 'Your cart has no items.' });
+      return;
+    }
+
+    if (outOfRange) {
+      showToast({ type: 'error', message: deliveryQuote?.message || 'We do not deliver to this address yet.' });
       return;
     }
 
@@ -329,6 +364,21 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                     </Text>
                   </View>
                 </View>
+                {distanceOn && deliveryQuote?.enabled ? (
+                  outOfRange ? (
+                    <Text style={[styles.distanceNote, { color: '#DC2626' }]}>{deliveryQuote.message}</Text>
+                  ) : deliveryQuote.status === 'no_location' ? (
+                    <TouchableOpacity onPress={() => navigation.navigate('AddressManager', { selectMode: true })}>
+                      <Text style={[styles.distanceNote, { color: theme.primary }]}>
+                        Add your exact location to this address for the correct delivery charge ›
+                      </Text>
+                    </TouchableOpacity>
+                  ) : deliveryQuote.status === 'ok' ? (
+                    <Text style={[styles.distanceNote, { color: theme.textMuted }]}>
+                      Nearest store: {deliveryQuote.store_name} · {deliveryQuote.distance_km} km
+                    </Text>
+                  ) : null
+                ) : null}
               </View>
             ) : (
               <TouchableOpacity
@@ -675,7 +725,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
               </Text>
             </View>
             <TouchableOpacity
-              disabled={placing || (paymentMode === 'cod' && cod !== null && !cod.cod_available)}
+              disabled={placing || outOfRange || (paymentMode === 'cod' && cod !== null && !cod.cod_available)}
               onPress={handlePlaceOrder}
               style={[
                 styles.placeBtn,
@@ -702,6 +752,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  distanceNote: { fontSize: 12, marginTop: 8, fontWeight: '600' },
   safe: { flex: 1 },
   topBar: {
     height: 52,

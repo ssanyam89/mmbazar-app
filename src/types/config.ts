@@ -44,6 +44,12 @@ export interface AppConfig {
   payment_methods?: { key_name: string; additional_datas?: { gateway_title?: string; gateway_image?: string } }[];
   /** false = customers don't choose a shipping method (same switch as the website) */
   shipping_method_selection?: boolean;
+  /** Delivery charge by distance from the nearest store (Admin -> Delivery by Distance). */
+  distance_delivery?: {
+    status: number;
+    max_km: number;
+    fallback_charge: number;
+  };
   free_delivery_status?: number;
   free_delivery_over_amount?: number;
   announcement?: {

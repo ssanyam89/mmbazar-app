@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Location from 'expo-location';
 import { useAddress } from '../context/AddressContext';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
@@ -20,6 +21,9 @@ import {
   addAddress,
   AddressItem,
   deleteAddress,
+  DeliveryQuote,
+  fetchDeliveryQuote,
+  hasLocation,
   updateAddress,
 } from '../services/customerService';
 
@@ -50,6 +54,37 @@ export const AddressManagerScreen: React.FC<Props> = ({
   const [locality, setLocality] = useState('');
   const [zip, setZip] = useState('');
   const [country, setCountry] = useState('India');
+  // Exact delivery location (phone GPS): decides the delivery charge from the nearest store
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+
+  const showQuote = async (lat: number, lng: number) => {
+    try {
+      setQuote(await fetchDeliveryQuote(lat, lng));
+    } catch {
+      setQuote(null);
+    }
+  };
+
+  const useCurrentLocation = async () => {
+    try {
+      setLocating(true);
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        showToast({ type: 'error', message: 'Location permission is off. Allow it in Settings to get the exact delivery charge.' });
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const next = { lat: position.coords.latitude, lng: position.coords.longitude };
+      setCoords(next);
+      showQuote(next.lat, next.lng);
+    } catch {
+      showToast({ type: 'error', message: 'Could not get your location. Please turn on GPS and try again.' });
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -61,6 +96,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setLocality('');
     setZip('');
     setCountry('India');
+    setCoords(null);
+    setQuote(null);
   };
 
   const openEdit = (item: AddressItem) => {
@@ -73,6 +110,14 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setLocality(item.village || '');
     setZip(item.zip || '');
     setCountry(item.country || 'India');
+    if (hasLocation(item.latitude, item.longitude)) {
+      const saved = { lat: Number(item.latitude), lng: Number(item.longitude) };
+      setCoords(saved);
+      showQuote(saved.lat, saved.lng);
+    } else {
+      setCoords(null);
+      setQuote(null);
+    }
     setShowForm(true);
   };
 
@@ -103,6 +148,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
         zip: zip.trim(),
         country: country.trim() || 'India',
         phone: phone.trim(),
+        latitude: coords ? coords.lat.toFixed(7) : '0',
+        longitude: coords ? coords.lng.toFixed(7) : '0',
       };
 
       if (editingId) {
@@ -302,6 +349,37 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   { color: theme.text, borderColor: theme.border },
                 ]}
               />
+              <View style={[styles.locBox, { borderColor: coords ? theme.primary : theme.border }]}>
+                <TouchableOpacity
+                  style={[styles.locBtn, { backgroundColor: theme.primaryLight }]}
+                  onPress={useCurrentLocation}
+                  disabled={locating}
+                  activeOpacity={0.8}
+                >
+                  {locating ? (
+                    <ActivityIndicator size="small" color={theme.primary} />
+                  ) : (
+                    <Ionicons name={coords ? 'checkmark-circle' : 'locate'} size={18} color={theme.primary} />
+                  )}
+                  <Text style={[styles.locBtnText, { color: theme.primary }]}>
+                    {coords ? 'Location added · Update' : 'Use my current location'}
+                  </Text>
+                </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.locHint,
+                    { color: quote && !quote.deliverable ? '#DC2626' : coords ? '#15803D' : theme.textMuted },
+                  ]}
+                >
+                  {!coords
+                    ? 'Stand at your delivery address and tap the button for the exact delivery charge.'
+                    : quote && quote.enabled && !quote.deliverable
+                      ? quote.message
+                      : quote && quote.enabled && quote.status === 'ok'
+                        ? `Nearest store: ${quote.store_name} · ${quote.distance_km} km · Delivery ₹${quote.charge}`
+                        : 'Location added.'}
+                </Text>
+              </View>
               <View style={styles.row}>
                 <TextInput
                   value={zip}
@@ -541,6 +619,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+  locBox: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 10,
+    gap: 8,
+  },
+  locBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 40,
+    borderRadius: 8,
+  },
+  locBtnText: { fontSize: 14, fontWeight: '700' },
+  locHint: { fontSize: 12, lineHeight: 17 },
   half: { flex: 1 },
   saveBtn: {
     height: 44,

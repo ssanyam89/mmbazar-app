@@ -24,7 +24,13 @@
     },
     "plugins": [
       "expo-image",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MM Bazar uses your location to find your nearest store and work out the delivery charge."
+        }
+      ]
     ],
     "extra": {
       "eas": {

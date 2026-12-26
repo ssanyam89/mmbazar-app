@@ -20,6 +20,34 @@ export interface AddressItem {
   country: string;
   phone: string;
   is_billing?: number;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+}
+
+/** Delivery charge by distance (server decides; the app only shows it). */
+export interface DeliveryQuote {
+  enabled: boolean;
+  status: 'ok' | 'out_of_range' | 'no_location' | 'disabled';
+  deliverable: boolean;
+  charge: number;
+  distance_km: number | null;
+  store_name: string | null;
+  message: string;
+}
+
+export async function fetchDeliveryQuote(lat: number, lng: number): Promise<DeliveryQuote> {
+  return apiRequest<DeliveryQuote>(ENDPOINTS.DELIVERY_QUOTE, { query: { lat, lng } });
+}
+
+export async function fetchDeliveryCharge(addressId: number): Promise<DeliveryQuote> {
+  return apiRequest<DeliveryQuote>(ENDPOINTS.DELIVERY_CHARGE, { query: { address_id: addressId } });
+}
+
+/** True when lat/lng is a real location (not empty or 0,0). */
+export function hasLocation(lat?: string | number | null, lng?: string | number | null): boolean {
+  const a = Number(lat);
+  const b = Number(lng);
+  return Number.isFinite(a) && Number.isFinite(b) && !(Math.abs(a) < 1e-6 && Math.abs(b) < 1e-6) && lat !== '' && lng !== '' && lat != null && lng != null;
 }
 
 export interface OrderItem {

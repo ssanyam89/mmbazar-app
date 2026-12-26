@@ -14,6 +14,7 @@ export interface CartItem {
   discount: number;
   quantity: number;
   shipping_cost?: number;
+  product_type?: string;
   is_checked?: number;
   shop_info?: string;
 }
