@@ -13,6 +13,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
+import {
+  isStrongPassword,
+  isValidPhone10,
+  PASSWORD_HINT,
+  phoneDigits,
+  VALIDATION_MESSAGES,
+} from '../utils/validation';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { updateProfile } from '../services/customerService';
@@ -26,7 +33,8 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
 
   const [fName, setFName] = useState(user?.f_name || '');
   const [lName, setLName] = useState(user?.l_name || '');
-  const [phone, setPhone] = useState(user?.phone || '');
+  // show the 10 digits; saved as +91XXXXXXXXXX like the website
+  const [phone, setPhone] = useState(phoneDigits(String(user?.phone || '').replace(/^\+?91(?=\d{10}$)/, '')));
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -35,8 +43,12 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
       showToast({ type: 'error', message: 'First name, last name and phone are required.' });
       return;
     }
-    if (password && password.length < 6) {
-      showToast({ type: 'error', message: 'Password must be at least 6 characters.' });
+    if (!isValidPhone10(phone)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.phone });
+      return;
+    }
+    if (password && !isStrongPassword(password)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.password });
       return;
     }
 
@@ -45,7 +57,11 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
       await updateProfile({
         f_name: fName.trim(),
         l_name: lName.trim(),
-        phone: phone.trim(),
+        // unchanged number keeps its saved format; a new one is saved like the website (+91)
+        phone:
+          String(user?.phone || '').replace(/\D/g, '').endsWith(phoneDigits(phone))
+            ? String(user?.phone)
+            : `+91${phoneDigits(phone)}`,
         ...(password ? { password } : {}),
       });
       await refreshUser();
@@ -121,8 +137,11 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
           </Text>
           <TextInput
             value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
+            onChangeText={(t) => setPhone(phoneDigits(t))}
+            keyboardType="number-pad"
+            maxLength={10}
+            placeholder="10 digit mobile number"
+            placeholderTextColor={theme.textMuted}
             style={[
               styles.input,
               { color: theme.text, borderColor: theme.border },
@@ -143,6 +162,11 @@ export const ProfileEditScreen: React.FC<Props> = ({ navigation }) => {
               { color: theme.text, borderColor: theme.border },
             ]}
           />
+          {password ? (
+            <Text style={{ fontSize: 12, marginTop: 4, color: isStrongPassword(password) ? '#15803D' : '#DC2626' }}>
+              {isStrongPassword(password) ? 'Strong password ✓' : PASSWORD_HINT}
+            </Text>
+          ) : null}
 
           <TouchableOpacity
             disabled={saving}

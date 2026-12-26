@@ -15,6 +15,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
+import {
+  isStrongPassword,
+  isValidEmail,
+  isValidPhone10,
+  PASSWORD_HINT,
+  phoneDigits,
+  VALIDATION_MESSAGES,
+} from '../utils/validation';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 
@@ -107,8 +115,8 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const handleForgot = async () => {
     const value = forgotEmail.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      showToast({ type: 'error', message: 'Please enter the email you registered with.' });
+    if (!isValidEmail(value)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.email });
       return;
     }
     try {
@@ -145,14 +153,20 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
       return;
     }
 
-    if (
-      !fName.trim() ||
-      !lName.trim() ||
-      !email.trim() ||
-      !phone.trim() ||
-      password.length < 6
-    ) {
-      showToast({ type: 'error', message: 'Please fill all fields and use a password of at least 6 characters.' });
+    if (!fName.trim() || !lName.trim() || !email.trim() || !phone.trim() || !password) {
+      showToast({ type: 'error', message: 'Please fill all fields.' });
+      return;
+    }
+    if (!isValidEmail(email)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.email });
+      return;
+    }
+    if (!isValidPhone10(phone)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.phone });
+      return;
+    }
+    if (!isStrongPassword(password)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.password });
       return;
     }
 
@@ -162,7 +176,8 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
         f_name: fName.trim(),
         l_name: lName.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        // same format the website saves (+91 and 10 digits)
+        phone: `+91${phoneDigits(phone)}`,
         password,
       });
       if (res.needsVerification) {
@@ -386,10 +401,11 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                 />
                 <TextInput
                   value={phone}
-                  onChangeText={setPhone}
-                  placeholder="Phone Number (with country code)"
+                  onChangeText={(t) => setPhone(phoneDigits(t))}
+                  placeholder="10 digit mobile number"
                   placeholderTextColor={theme.textMuted}
-                  keyboardType="phone-pad"
+                  keyboardType="number-pad"
+                  maxLength={10}
                   style={[
                     styles.input,
                     { color: theme.text, borderColor: theme.border },
@@ -418,6 +434,17 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                 />
               </TouchableOpacity>
             </View>
+            {mode === 'register' ? (
+              <Text
+                style={{
+                  fontSize: 12,
+                  marginTop: -4,
+                  color: password && !isStrongPassword(password) ? '#DC2626' : password ? '#15803D' : theme.textMuted,
+                }}
+              >
+                {password && isStrongPassword(password) ? 'Strong password ✓' : PASSWORD_HINT}
+              </Text>
+            ) : null}
 
             {mode === 'login' && (
               <TouchableOpacity
