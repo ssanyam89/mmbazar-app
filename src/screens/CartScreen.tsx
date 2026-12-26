@@ -26,6 +26,7 @@ import {
   updateCartQuantity,
 } from '../services/cartService';
 import { formatPrice, resolveImageUrl } from '../utils/format';
+import { getFreeDeliveryNudge } from '../utils/freeDelivery';
 import { addToCart } from '../services/productService';
 
 export const CartScreen: React.FC = () => {
@@ -120,12 +121,14 @@ export const CartScreen: React.FC = () => {
       subtotal += Number(item.price || 0) * qty;
       totalDiscount += Number(item.discount || 0) * qty;
     });
+    const total = Math.max(0, subtotal - totalDiscount);
     return {
       subtotal,
       totalDiscount,
-      total: Math.max(0, subtotal - totalDiscount),
+      total,
+      freeNudge: items.length ? getFreeDeliveryNudge(config, total) : null,
     };
-  }, [items]);
+  }, [items, config]);
 
   const handleCheckout = () => {
     if (!isLoggedIn && Number(config?.guest_checkout || 0) === 0) {
@@ -320,6 +323,32 @@ export const CartScreen: React.FC = () => {
                 </Text>
               </View>
             ) : null}
+            {summary.freeNudge ? (
+              <View style={styles.freeBox}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: summary.freeNudge.reached ? '#15803D' : '#C2410C',
+                  }}
+                >
+                  {summary.freeNudge.reached
+                    ? 'Yay! You get FREE delivery'
+                    : `Shop for ${formatPrice(summary.freeNudge.need, config)} more to get FREE delivery`}
+                </Text>
+                <View style={[styles.freeTrack, { backgroundColor: theme.border }]}>
+                  <View
+                    style={[
+                      styles.freeFill,
+                      {
+                        backgroundColor: summary.freeNudge.reached ? '#16A34A' : '#F97316',
+                        width: `${Math.min(100, Math.round((summary.total / summary.freeNudge.threshold) * 100))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : null}
             <View style={styles.summaryRow}>
               <Text
                 style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}
@@ -357,6 +386,9 @@ export const CartScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  freeBox: { gap: 6, paddingVertical: 2 },
+  freeTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  freeFill: { height: 4, borderRadius: 2 },
   safe: { flex: 1 },
   header: {
     height: 52,

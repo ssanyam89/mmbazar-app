@@ -38,6 +38,7 @@ import {
   startOnlinePayment,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
+import { getFreeDeliveryNudge } from '../utils/freeDelivery';
 import { DELIVERY } from '../config/delivery';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Checkout'>;
@@ -171,11 +172,9 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
           ? Number(selectedShipping.cost || 0)
           : itemShipping;
 
-    const freeThreshold = Number(config?.free_delivery_over_amount || 0);
-    const isFreeDelivery =
-      Number(config?.free_delivery_status || 0) === 1 &&
-      freeThreshold > 0 &&
-      netBeforeShipping >= freeThreshold;
+    // Free delivery over an amount (admin setting) — same basis as the server: items after product discount
+    const freeNudge = hasPhysical ? getFreeDeliveryNudge(config, itemTotal - productDiscount) : null;
+    const isFreeDelivery = !!freeNudge?.reached;
 
     const finalShipping = isFreeDelivery ? 0 : shippingFee;
     const toPay = Math.max(0, netBeforeShipping + finalShipping);
@@ -185,6 +184,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
       productDiscount,
       finalShipping,
       isFreeDelivery,
+      freeNudge,
       toPay,
     };
   }, [cartItems, couponDiscount, selectedShipping, config, distanceOn, deliveryQuote]);
@@ -585,6 +585,13 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                     : formatPrice(bill.finalShipping, config)}
                 </Text>
               </View>
+              {bill.freeNudge?.reached ? (
+                <Text style={[styles.freeNudge, { color: '#15803D' }]}>Yay! You get FREE delivery</Text>
+              ) : bill.freeNudge && bill.finalShipping > 0 ? (
+                <Text style={[styles.freeNudge, { color: '#C2410C' }]}>
+                  Shop for {formatPrice(bill.freeNudge.need, config)} more to get FREE delivery
+                </Text>
+              ) : null}
               <View
                 style={[styles.billDivider, { borderTopColor: theme.border }]}
               />
@@ -753,6 +760,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   distanceNote: { fontSize: 12, marginTop: 8, fontWeight: '600' },
+  freeNudge: { fontSize: 12, fontWeight: '600', marginTop: -4 },
   safe: { flex: 1 },
   topBar: {
     height: 52,
