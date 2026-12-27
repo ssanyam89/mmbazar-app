@@ -209,6 +209,11 @@ export async function cancelOrder(orderId: number): Promise<unknown> {
   });
 }
 
+/** Permanently delete the signed-in customer's account (store requirement). */
+export async function deleteAccount(userId: number): Promise<unknown> {
+  return apiRequest(`${ENDPOINTS.ACCOUNT_DELETE}/${userId}`);
+}
+
 export async function updateProfile(payload: {
   f_name: string;
   l_name: string;

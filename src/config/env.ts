@@ -35,6 +35,7 @@ export const ENDPOINTS = {
   AUTH_VERIFY_EMAIL: '/auth/verify-email',
   AUTH_FORGOT_PASSWORD: '/auth/forgot-password',
   CUSTOMER_INFO: '/customer/info',
+  ACCOUNT_DELETE: '/customer/account-delete',
   CUSTOMER_UPDATE_PROFILE: '/customer/update-profile',
   WISHLIST: '/customer/wish-list',
   WISHLIST_ADD: '/customer/wish-list/add',

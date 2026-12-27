@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -10,6 +10,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
+import { API_BASE_URL } from '../config/env';
+import { useToast } from '../context/ToastContext';
+import { deleteAccount } from '../services/customerService';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +26,52 @@ export const AccountScreen: React.FC = () => {
   const { user, isLoggedIn, logout } = useAuth();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const { showToast } = useToast();
+  const [deleting, setDeleting] = useState(false);
+
+  // Policies and help pages are managed from the admin panel (Pages) and shown in an in-app browser
+  const infoLinks: { label: string; icon: keyof typeof Ionicons.glyphMap; path: string }[] = [
+    { label: 'Contact Us', icon: 'call-outline', path: '/contacts' },
+    { label: 'About Us', icon: 'information-circle-outline', path: '/about-us' },
+    { label: 'Privacy Policy', icon: 'shield-checkmark-outline', path: '/privacy-policy' },
+    { label: 'Terms & Conditions', icon: 'document-text-outline', path: '/terms-and-condition' },
+    { label: 'Return & Refund Policy', icon: 'return-down-back-outline', path: '/return-policy' },
+    { label: 'Shipping Policy', icon: 'bicycle-outline', path: '/shipping-policy' },
+  ];
+  const openPage = (path: string) => {
+    WebBrowser.openBrowserAsync(`${API_BASE_URL}${path}`).catch(() =>
+      showToast({ type: 'error', message: 'Could not open the page.' })
+    );
+  };
+
+  const confirmDeleteAccount = () => {
+    if (!user) return;
+    Alert.alert(
+      'Delete account?',
+      'Your account, saved addresses, cart and wishlist will be permanently deleted. Past order records are kept for tax purposes. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setDeleting(true);
+              await deleteAccount(user.id);
+              await logout();
+              showToast({ type: 'success', message: 'Your account has been deleted.' });
+            } catch (e) {
+              const message = e instanceof Error && e.message ? e.message : 'Could not delete the account. Please try again.';
+              showToast({ type: 'error', message: /ongoing/i.test(message) ? 'You have an order on the way. Please try again after it is delivered or cancelled.' : message });
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -202,6 +253,36 @@ export const AccountScreen: React.FC = () => {
             <Text style={styles.logoutText}>Sign Out</Text>
           </TouchableOpacity>
         ) : null}
+
+        <View
+          style={[
+            styles.menuCard,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              borderRadius: theme.cardRadius,
+            },
+          ]}
+        >
+          {infoLinks.map((link) => (
+            <TouchableOpacity key={link.path} onPress={() => openPage(link.path)} style={styles.menuItem}>
+              <Ionicons name={link.icon} size={20} color={theme.primary} />
+              <Text style={[styles.menuText, { color: theme.text, flex: 1 }]}>{link.label}</Text>
+              <Ionicons name="open-outline" size={16} color={theme.textMuted} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {isLoggedIn ? (
+          <TouchableOpacity onPress={confirmDeleteAccount} disabled={deleting} style={styles.deleteBtn}>
+            <Ionicons name="trash-outline" size={16} color="#DC2626" />
+            <Text style={styles.deleteText}>{deleting ? 'Deleting account…' : 'Delete account'}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <Text style={[styles.version, { color: theme.textMuted }]}>
+          Version {Constants.expoConfig?.version ?? '1.0.0'}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -209,6 +290,16 @@ export const AccountScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  deleteText: { color: '#DC2626', fontSize: 14, fontWeight: '600' },
+  version: { textAlign: 'center', fontSize: 12, marginTop: 4, marginBottom: 24 },
   header: {
     padding: 20,
   },
