@@ -217,7 +217,10 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     const freeNudge = hasPhysical ? getFreeDeliveryNudge(config, itemTotal - productDiscount) : null;
     const isFreeDelivery = !!freeNudge?.reached;
 
-    const finalShipping = isFreeDelivery ? 0 : shippingFee;
+    // Distance delivery: no address chosen yet (or still loading) = charge not known yet, never "FREE"
+    const shippingPending = distanceOn && hasPhysical && !isFreeDelivery && !deliveryQuote?.enabled;
+
+    const finalShipping = isFreeDelivery || shippingPending ? 0 : shippingFee;
     const toPay = Math.max(0, netBeforeShipping + finalShipping);
 
     return {
@@ -225,6 +228,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
       productDiscount,
       finalShipping,
       isFreeDelivery,
+      shippingPending,
       freeNudge,
       toPay,
     };
@@ -631,18 +635,25 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                 </Text>
                 <Text
                   style={{
-                    color: bill.isFreeDelivery ? '#16A34A' : theme.text,
+                    color: bill.isFreeDelivery ? '#16A34A' : bill.shippingPending ? theme.textMuted : theme.text,
                     fontWeight: '600',
+                    fontSize: bill.shippingPending ? 12 : undefined,
                   }}
                 >
-                  {bill.isFreeDelivery || bill.finalShipping === 0
+                  {bill.isFreeDelivery
                     ? 'FREE'
-                    : formatPrice(bill.finalShipping, config)}
+                    : bill.shippingPending
+                      ? selectedAddress
+                        ? 'Calculating…'
+                        : 'Add address to see'
+                      : bill.finalShipping === 0
+                        ? 'FREE'
+                        : formatPrice(bill.finalShipping, config)}
                 </Text>
               </View>
               {bill.freeNudge?.reached ? (
                 <Text style={[styles.freeNudge, { color: '#15803D' }]}>Yay! You get FREE delivery</Text>
-              ) : bill.freeNudge && bill.finalShipping > 0 ? (
+              ) : bill.freeNudge && (bill.finalShipping > 0 || bill.shippingPending) ? (
                 <Text style={[styles.freeNudge, { color: '#C2410C' }]}>
                   Shop for {formatPrice(bill.freeNudge.need, config)} more to get FREE delivery
                 </Text>
