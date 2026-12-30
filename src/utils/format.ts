@@ -36,8 +36,18 @@ export function formatPrice(amount: number, config?: AppConfig | null): string {
     currencies[0];
 
   const symbol = defaultCurrency?.symbol || '₹';
-  const rate = Number(defaultCurrency?.exchange_rate || 1);
-  const converted = (Number(amount || 0) * rate).toFixed(decimals);
+  // Prices from the server are already in the store's default currency (same as the website).
+  // Never multiply by exchange_rate here: with INR's rate of 60 a ₹1 item showed as ₹60.
+  const value = Number(amount || 0);
+  let converted: string;
+  try {
+    converted = value.toLocaleString('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+  } catch {
+    converted = value.toFixed(decimals);
+  }
 
   if (config?.currency_symbol_position === 'right') {
     return `${converted}${symbol}`;
