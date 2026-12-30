@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -22,6 +21,7 @@ import {
 } from '../services/customerService';
 import { formatPrice, resolveImageUrl } from '../utils/format';
 import { ReturnRequestModal } from '../components/ReturnRequestModal';
+import { CancelOrderSheet } from '../components/CancelOrderSheet';
 
 const RETURN_STATUS: Record<number, { label: string; color: string }> = {
   1: { label: 'Return / exchange requested', color: '#B45309' },
@@ -40,6 +40,7 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   const [items, setItems] = useState<OrderDetailItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [canceling, setCanceling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [returnItem, setReturnItem] = useState<OrderDetailItem | null>(null);
 
   useEffect(() => {
@@ -207,49 +208,39 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
             borderTopColor: theme.border,
           }}
         >
+          {/* deliberately low-key: a text link that opens the 2-step cancel window */}
           <TouchableOpacity
             disabled={canceling}
-            onPress={() => {
-              Alert.alert(
-                'Cancel Order',
-                `Are you sure you want to cancel Order #${orderId}?`,
-                [
-                  { text: 'No', style: 'cancel' },
-                  {
-                    text: 'Yes, Cancel',
-                    style: 'destructive',
-                    onPress: async () => {
-                      try {
-                        setCanceling(true);
-                        await cancelOrder(orderId);
-                        showToast({ type: 'success', message: `Order #${orderId} cancelled` });
-                        navigation.goBack();
-                      } catch (err) {
-                        showToast({
-                          type: 'error',
-                          message: err instanceof Error ? err.message : 'Could not cancel order',
-                        });
-                      } finally {
-                        setCanceling(false);
-                      }
-                    },
-                  },
-                ]
-              );
-            }}
-            style={{
-              height: 46,
-              borderRadius: theme.cardRadius,
-              borderWidth: 1,
-              borderColor: '#DC2626',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            onPress={() => setCancelOpen(true)}
+            style={{ alignItems: 'center', paddingVertical: 6 }}
+            hitSlop={8}
           >
-            <Text style={{ color: '#DC2626', fontWeight: '700', fontSize: 15 }}>
-              {canceling ? 'Cancelling...' : 'Cancel Order'}
+            <Text style={{ color: theme.textMuted, fontWeight: '600', fontSize: 13, textDecorationLine: 'underline' }}>
+              {canceling ? 'Cancelling...' : 'Need to cancel this order?'}
             </Text>
           </TouchableOpacity>
+          <CancelOrderSheet
+            visible={cancelOpen}
+            orderId={orderId}
+            submitting={canceling}
+            onClose={() => setCancelOpen(false)}
+            onConfirm={async (reason) => {
+              try {
+                setCanceling(true);
+                await cancelOrder(orderId, reason);
+                setCancelOpen(false);
+                showToast({ type: 'success', message: `Order #${orderId} cancelled` });
+                navigation.goBack();
+              } catch (err) {
+                showToast({
+                  type: 'error',
+                  message: err instanceof Error ? err.message : 'Could not cancel order',
+                });
+              } finally {
+                setCanceling(false);
+              }
+            }}
+          />
         </View>
       ) : null}
     </SafeAreaView>

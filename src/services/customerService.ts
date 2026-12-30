@@ -203,9 +203,9 @@ export async function fetchOrderDetails(
   return Array.isArray(res) ? res : [];
 }
 
-export async function cancelOrder(orderId: number): Promise<unknown> {
+export async function cancelOrder(orderId: number, reason?: string): Promise<unknown> {
   return apiRequest(ENDPOINTS.ORDER_CANCEL, {
-    query: { order_id: orderId },
+    query: { order_id: orderId, reason: reason || undefined },
   });
 }
 
