@@ -14,6 +14,7 @@ import {
   setAuthToken,
 } from '../services/api';
 import { ImagePath } from '../types/config';
+import { GoogleAccount, signInWithGoogle, signOutGoogle } from '../services/googleAuth';
 
 export interface CustomerProfile {
   id: number;
@@ -26,6 +27,13 @@ export interface CustomerProfile {
   wallet_balance?: number;
   loyalty_point?: number;
 }
+
+/** Result of "Continue with Google". */
+export type GoogleLoginResult =
+  | { status: 'signed_in' }
+  | { status: 'cancelled' }
+  /** New customer: ask for the mobile number, then call completeGoogleSignup */
+  | { status: 'needs_phone'; account: GoogleAccount };
 
 export interface AuthResult {
   needsVerification?: boolean;
@@ -51,6 +59,10 @@ interface AuthContextValue {
   sendEmailOtp: (email: string) => Promise<boolean>;
   /** Verifies the OTP and signs the customer in. */
   verifyEmailOtp: (email: string, otp: string) => Promise<void>;
+  /** Google account picker, then signs in (or tells the screen a new customer needs a phone number). */
+  loginWithGoogle: () => Promise<GoogleLoginResult>;
+  /** Creates the account for a new Google customer with their mobile number. */
+  completeGoogleSignup: (account: GoogleAccount, name: string, phone: string) => Promise<void>;
   /** Emails a password reset link. */
   forgotPassword: (email: string) => Promise<string>;
   logout: () => Promise<void>;
@@ -202,6 +214,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshUser]
   );
 
+  const saveToken = useCallback(
+    async (newToken: string) => {
+      await setAuthToken(newToken);
+      setTokenState(newToken);
+      await refreshUser();
+    },
+    [refreshUser]
+  );
+
+  const loginWithGoogle = useCallback(async (): Promise<GoogleLoginResult> => {
+    const account = await signInWithGoogle();
+    if (!account) return { status: 'cancelled' };
+    const guestId = await getOrCreateGuestId();
+    const res = await apiRequest<{
+      token?: string;
+      status?: boolean;
+      temp_token?: string;
+      user?: { is_active?: number | boolean };
+      error?: string;
+    }>(ENDPOINTS.AUTH_SOCIAL_LOGIN, {
+      method: 'POST',
+      body: JSON.stringify({
+        token: account.accessToken,
+        unique_id: account.id,
+        email: account.email,
+        medium: 'google',
+        guest_id: guestId,
+      }),
+    });
+    if (res.token) {
+      await saveToken(res.token);
+      return { status: 'signed_in' };
+    }
+    if (res.temp_token) {
+      return { status: 'needs_phone', account };
+    }
+    if (res.user) {
+      throw new Error(
+        res.user.is_active === 0 || res.user.is_active === false
+          ? 'This account is blocked. Please contact support.'
+          : 'Please verify your mobile number by signing in with your password.'
+      );
+    }
+    throw new Error(res.error || 'Google sign-in failed. Please try again.');
+  }, [saveToken]);
+
+  const completeGoogleSignup = useCallback(
+    async (account: GoogleAccount, name: string, phone: string) => {
+      const res = await apiRequest<{ token?: string; temp_token?: string; message?: string }>(
+        ENDPOINTS.AUTH_SOCIAL_REGISTER,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: name.trim(),
+            email: account.email,
+            phone,
+            // lets the server check that this Gmail really belongs to the customer
+            token: account.accessToken,
+            medium: 'google',
+          }),
+        }
+      );
+      if (res.token) {
+        await saveToken(res.token);
+        return;
+      }
+      throw new Error(res.message || 'Account created. Please sign in to continue.');
+    },
+    [saveToken]
+  );
+
   const forgotPassword = useCallback(async (email: string) => {
     const res = await apiRequest<{ message?: string }>(
       ENDPOINTS.AUTH_FORGOT_PASSWORD,
@@ -222,6 +305,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     await setAuthToken(null);
     setTokenState(null);
     setUser(null);
+    signOutGoogle();
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -234,6 +318,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       register,
       sendEmailOtp,
       verifyEmailOtp,
+      loginWithGoogle,
+      completeGoogleSignup,
       forgotPassword,
       logout,
       refreshUser,
@@ -246,6 +332,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       register,
       sendEmailOtp,
       verifyEmailOtp,
+      loginWithGoogle,
+      completeGoogleSignup,
       forgotPassword,
       logout,
       refreshUser,

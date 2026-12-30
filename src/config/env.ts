@@ -1,6 +1,15 @@
 export const API_BASE_URL = 'https://mmbazar.co.in';
 export const API_V1_URL = `${API_BASE_URL}/api/v1`;
 
+/**
+ * Google sign-in. Paste the *Web* OAuth client ID from Google Cloud Console here
+ * (looks like 1234567890-abc123.apps.googleusercontent.com). Empty = button hidden.
+ * Can be changed later with an OTA update (no new build needed).
+ */
+export const GOOGLE_AUTH = {
+  webClientId: '',
+};
+
 export const ENDPOINTS = {
   CONFIG: '/config',
   BANNERS: '/banners',
@@ -34,6 +43,8 @@ export const ENDPOINTS = {
   AUTH_CHECK_EMAIL: '/auth/check-email',
   AUTH_VERIFY_EMAIL: '/auth/verify-email',
   AUTH_FORGOT_PASSWORD: '/auth/forgot-password',
+  AUTH_SOCIAL_LOGIN: '/auth/social-customer-login',
+  AUTH_SOCIAL_REGISTER: '/auth/registration-with-social-media',
   CUSTOMER_INFO: '/customer/info',
   ACCOUNT_DELETE: '/customer/account-delete',
   CUSTOMER_UPDATE_PROFILE: '/customer/update-profile',

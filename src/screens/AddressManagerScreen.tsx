@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,7 +12,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as Location from 'expo-location';
+import {
+  getCurrentCoords,
+  guessAddress,
+  hasLocationPermission,
+  requestLocationPermission,
+} from '../utils/location';
 import { useAddress } from '../context/AddressContext';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
@@ -67,24 +72,65 @@ export const AddressManagerScreen: React.FC<Props> = ({
     }
   };
 
+  // true when the location was picked up by itself (so the hint can say "your current location")
+  const [autoLocated, setAutoLocated] = useState(false);
+  const formOpenedAt = useRef(0);
+
+  /** Fills only the empty fields from the GPS point (city, PIN, locality, street). */
+  const fillFromLocation = async (next: { lat: number; lng: number }) => {
+    const guess = await guessAddress(next);
+    if (!guess) return;
+    setCity((v) => v || guess.city || '');
+    setZip((v) => v || (guess.zip || '').replace(/\D/g, '').slice(0, 6));
+    setLocality((v) => v || guess.locality || '');
+    setAddressLine((v) => v || guess.address || '');
+  };
+
   const useCurrentLocation = async () => {
     try {
       setLocating(true);
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission = await requestLocationPermission();
       if (!permission.granted) {
         showToast({ type: 'error', message: 'Location permission is off. Allow it in Settings to get the exact delivery charge.' });
         return;
       }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const next = { lat: position.coords.latitude, lng: position.coords.longitude };
+      const next = await getCurrentCoords({ maxAgeMs: 0 });
+      if (!next) {
+        showToast({ type: 'error', message: 'Could not get your location. Please turn on GPS and try again.' });
+        return;
+      }
       setCoords(next);
+      setAutoLocated(false);
       showQuote(next.lat, next.lng);
-    } catch {
-      showToast({ type: 'error', message: 'Could not get your location. Please turn on GPS and try again.' });
+      fillFromLocation(next);
     } finally {
       setLocating(false);
     }
   };
+
+  // New address: pick up the current location by itself when the permission is already given
+  useEffect(() => {
+    if (!showForm || editingId || coords) return;
+    const openedAt = Date.now();
+    formOpenedAt.current = openedAt;
+    let alive = true;
+    (async () => {
+      if (!(await hasLocationPermission())) return;
+      setLocating(true);
+      const next = await getCurrentCoords();
+      if (!alive || formOpenedAt.current !== openedAt) return;
+      setLocating(false);
+      if (!next) return;
+      setCoords((current) => current ?? next);
+      setAutoLocated(true);
+      showQuote(next.lat, next.lng);
+      fillFromLocation(next);
+    })().finally(() => alive && setLocating(false));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showForm, editingId]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -98,6 +144,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
     setCountry('India');
     setCoords(null);
     setQuote(null);
+    setAutoLocated(false);
   };
 
   const openEdit = (item: AddressItem) => {
@@ -139,6 +186,11 @@ export const AddressManagerScreen: React.FC<Props> = ({
 
     try {
       setSaving(true);
+      // no location on the address yet: take the current one (only if permission was given)
+      let point = coords;
+      if (!point) {
+        point = await getCurrentCoords({ timeoutMs: 6000 });
+      }
       const payload = {
         contact_person_name: contactName.trim(),
         address_type: addressType,
@@ -148,8 +200,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
         zip: zip.trim(),
         country: country.trim() || 'India',
         phone: phone.trim(),
-        latitude: coords ? coords.lat.toFixed(7) : '0',
-        longitude: coords ? coords.lng.toFixed(7) : '0',
+        latitude: point ? point.lat.toFixed(7) : '0',
+        longitude: point ? point.lng.toFixed(7) : '0',
       };
 
       if (editingId) {
@@ -372,12 +424,17 @@ export const AddressManagerScreen: React.FC<Props> = ({
                   ]}
                 >
                   {!coords
-                    ? 'Stand at your delivery address and tap the button for the exact delivery charge.'
+                    ? locating
+                      ? 'Finding your location…'
+                      : 'Stand at your delivery address and tap the button for the exact delivery charge.'
                     : quote && quote.enabled && !quote.deliverable
                       ? quote.message
                       : quote && quote.enabled && quote.status === 'ok'
                         ? `Nearest store: ${quote.store_name} · ${quote.distance_km} km · Delivery ₹${quote.charge}`
                         : 'Location added.'}
+                  {coords && autoLocated
+                    ? '\nYour current location was added. Not at this address right now? Tap Update when you are there.'
+                    : ''}
                 </Text>
               </View>
               <View style={styles.row}>

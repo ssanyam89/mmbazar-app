@@ -25,16 +25,24 @@ import {
 } from '../utils/validation';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
+import { GoogleAccount, isGoogleSignInAvailable } from '../services/googleAuth';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const { config, theme } = useAppConfig();
   const { showToast } = useToast();
-  const { login, register, sendEmailOtp, verifyEmailOtp, forgotPassword } =
-    useAuth();
+  const {
+    login,
+    register,
+    sendEmailOtp,
+    verifyEmailOtp,
+    forgotPassword,
+    loginWithGoogle,
+    completeGoogleSignup,
+  } = useAuth();
 
-  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot'>(
+  const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'forgot' | 'google'>(
     route.params?.initialMode || 'login'
   );
   const [submitting, setSubmitting] = useState(false);
@@ -52,6 +60,55 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
   const [otp, setOtp] = useState('');
   const [resendIn, setResendIn] = useState(0);
   const [forgotEmail, setForgotEmail] = useState('');
+
+  // Continue with Google
+  const googleOn = isGoogleSignInAvailable(config);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleAccount, setGoogleAccount] = useState<GoogleAccount | null>(null);
+  const [googleName, setGoogleName] = useState('');
+  const [googlePhone, setGooglePhone] = useState('');
+
+  const handleGoogle = async () => {
+    try {
+      setGoogleBusy(true);
+      const res = await loginWithGoogle();
+      if (res.status === 'signed_in') {
+        showToast({ type: 'success', message: 'Signed in with Google.' });
+        navigation.goBack();
+      } else if (res.status === 'needs_phone') {
+        setGoogleAccount(res.account);
+        setGoogleName(res.account.name);
+        setGooglePhone('');
+        setMode('google');
+      }
+    } catch (err) {
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Google sign-in failed' });
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    if (!googleAccount) return;
+    if (!googleName.trim()) {
+      showToast({ type: 'error', message: 'Please enter your name.' });
+      return;
+    }
+    if (!isValidPhone10(googlePhone)) {
+      showToast({ type: 'error', message: VALIDATION_MESSAGES.phone });
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await completeGoogleSignup(googleAccount, googleName, `+91${phoneDigits(googlePhone)}`);
+      showToast({ type: 'success', message: 'Welcome to MM Bazar!' });
+      navigation.goBack();
+    } catch (err) {
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not create account' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -216,7 +273,9 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
               ? 'Create Account'
               : mode === 'otp'
                 ? 'Verify Email'
-                : 'Forgot Password'}
+                : mode === 'google'
+                  ? 'Almost done'
+                  : 'Forgot Password'}
         </Text>
         <View style={styles.backBtn} />
       </View>
@@ -303,6 +362,45 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                   </Text>
                 </TouchableOpacity>
               </>
+            ) : mode === 'google' && googleAccount ? (
+              <>
+                <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+                  Signing up as{'\n'}
+                  <Text style={{ color: theme.text, fontWeight: '700' }}>{googleAccount.email}</Text>
+                  {'\n'}Add your mobile number for order updates and delivery.
+                </Text>
+                <TextInput
+                  value={googleName}
+                  onChangeText={setGoogleName}
+                  placeholder="Full Name"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+                />
+                <TextInput
+                  value={googlePhone}
+                  onChangeText={(t) => setGooglePhone(phoneDigits(t))}
+                  placeholder="10 digit mobile number"
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  autoFocus
+                  style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+                />
+                <TouchableOpacity
+                  disabled={submitting}
+                  onPress={handleGoogleSignup}
+                  style={[styles.submitBtn, { backgroundColor: theme.primary, borderRadius: theme.cardRadius }]}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitText}>Create Account</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setMode('login')} style={styles.switchBtn}>
+                  <Text style={[styles.switchText, { color: theme.primary }]}>Back to Sign In</Text>
+                </TouchableOpacity>
+              </>
             ) : mode === 'forgot' ? (
               <>
                 <Text style={[styles.subtitle, { color: theme.textMuted }]}>
@@ -348,6 +446,33 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                 ? 'Welcome back! Sign in to continue shopping.'
                 : 'Register your customer account.'}
             </Text>
+
+            {googleOn ? (
+              <>
+                <TouchableOpacity
+                  onPress={handleGoogle}
+                  disabled={googleBusy || submitting}
+                  activeOpacity={0.85}
+                  style={[styles.googleBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                >
+                  {googleBusy ? (
+                    <ActivityIndicator color={theme.primary} />
+                  ) : (
+                    <>
+                      <Ionicons name="logo-google" size={20} color="#EA4335" />
+                      <Text style={[styles.googleText, { color: theme.text }]}>
+                        {mode === 'login' ? 'Continue with Google' : 'Sign up with Google'}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+                <View style={styles.orRow}>
+                  <View style={[styles.orLine, { backgroundColor: theme.border }]} />
+                  <Text style={[styles.orText, { color: theme.textMuted }]}>or</Text>
+                  <View style={[styles.orLine, { backgroundColor: theme.border }]} />
+                </View>
+              </>
+            ) : null}
 
             {mode === 'login' ? (
               <TextInput
@@ -597,6 +722,19 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     marginTop: -4,
   },
+  googleBtn: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  googleText: { fontSize: 15, fontWeight: '700' },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
+  orLine: { flex: 1, height: 1 },
+  orText: { fontSize: 12, fontWeight: '600' },
   otpInput: {
     textAlign: 'center',
     fontSize: 22,

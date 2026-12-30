@@ -26,6 +26,7 @@ import { ProfileEditScreen } from '../screens/ProfileEditScreen';
 import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
 import { ProductListScreen } from '../screens/ProductListScreen';
 import { RootStackParamList, TabParamList } from './types';
+import { INTRO_BG } from '../components/IntroSplash';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -87,11 +88,9 @@ export const RootNavigator: React.FC = () => {
 
   if (loading && !config) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.statusText, { color: theme.textMuted }]}>
-          Loading store configuration...
-        </Text>
+      // normally hidden behind the intro animation; same brand colour in case it shows for a moment
+      <View style={[styles.center, { backgroundColor: INTRO_BG }]}>
+        <ActivityIndicator size="large" color="#FFFFFF" />
       </View>
     );
   }

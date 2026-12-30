@@ -2,7 +2,7 @@
   "expo": {
     "name": "MM Bazar",
     "slug": "mm-bazar",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -36,7 +36,16 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "MM Bazar uses your location to find your nearest store and work out the delivery charge."
+          "locationWhenInUsePermission": "MM Bazar uses your location to find your nearest store, show the correct delivery charge and help our delivery partner reach you."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1b0a46",
+          "image": "./assets/android-icon-foreground.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
         }
       ]
     ],
@@ -46,6 +55,14 @@
       }
     },
     "scheme": "mmbazar",
-    "description": "MM Bazar - order groceries, mobile accessories and gifts from your nearest MM Bazar store with same day delivery."
+    "description": "MM Bazar - order groceries, mobile accessories and gifts from your nearest MM Bazar store with same day delivery.",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/65dddfe3-78cb-478d-a9f3-4a2a3488a30d",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

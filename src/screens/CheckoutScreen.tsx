@@ -36,10 +36,12 @@ import {
   placeCodOrder,
   ShippingMethodItem,
   startOnlinePayment,
+  updateAddress,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
 import { getFreeDeliveryNudge } from '../utils/freeDelivery';
 import { DELIVERY } from '../config/delivery';
+import { getCurrentCoords, requestLocationPermission } from '../utils/location';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Checkout'>;
 
@@ -136,6 +138,45 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [distanceOn, selectedAddressKey]);
   const outOfRange = distanceOn && deliveryQuote?.enabled === true && !deliveryQuote.deliverable;
+
+  // Address saved without a location: add the phone's current location to it right here
+  const [locatingAddress, setLocatingAddress] = useState(false);
+  const addLocationToAddress = async () => {
+    if (!selectedAddress) return;
+    try {
+      setLocatingAddress(true);
+      const permission = await requestLocationPermission();
+      if (!permission.granted) {
+        showToast({ type: 'error', message: 'Location permission is off. Allow it in Settings to get the exact delivery charge.' });
+        return;
+      }
+      const point = await getCurrentCoords({ maxAgeMs: 0 });
+      if (!point) {
+        showToast({ type: 'error', message: 'Could not get your location. Please turn on GPS and try again.' });
+        return;
+      }
+      await updateAddress({
+        id: selectedAddress.id,
+        contact_person_name: selectedAddress.contact_person_name,
+        address_type: selectedAddress.address_type,
+        address: selectedAddress.address,
+        village: selectedAddress.village ?? '',
+        city: selectedAddress.city,
+        zip: selectedAddress.zip,
+        country: selectedAddress.country,
+        phone: selectedAddress.phone,
+        latitude: point.lat.toFixed(7),
+        longitude: point.lng.toFixed(7),
+        is_billing: selectedAddress.is_billing ?? 0,
+      });
+      await refreshAddresses();
+      showToast({ type: 'success', message: 'Location added. Delivery charge updated.' });
+    } catch (err) {
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not add the location' });
+    } finally {
+      setLocatingAddress(false);
+    }
+  };
 
   const selectedShipping = useMemo(
     () =>
@@ -368,11 +409,25 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                   outOfRange ? (
                     <Text style={[styles.distanceNote, { color: '#DC2626' }]}>{deliveryQuote.message}</Text>
                   ) : deliveryQuote.status === 'no_location' ? (
-                    <TouchableOpacity onPress={() => navigation.navigate('AddressManager', { selectMode: true })}>
-                      <Text style={[styles.distanceNote, { color: theme.primary }]}>
-                        Add your exact location to this address for the correct delivery charge ›
+                    <View style={[styles.locNudge, { borderColor: theme.primary, backgroundColor: theme.primaryLight }]}>
+                      <Text style={[styles.locNudgeText, { color: theme.text }]}>
+                        This address has no exact location, so the highest delivery charge is applied. At the
+                        delivery address? Add your location for the correct charge.
                       </Text>
-                    </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={addLocationToAddress}
+                        disabled={locatingAddress}
+                        style={[styles.locNudgeBtn, { backgroundColor: theme.primary }]}
+                        activeOpacity={0.85}
+                      >
+                        {locatingAddress ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Ionicons name="locate" size={16} color="#FFFFFF" />
+                        )}
+                        <Text style={styles.locNudgeBtnText}>Use my current location</Text>
+                      </TouchableOpacity>
+                    </View>
                   ) : deliveryQuote.status === 'ok' ? (
                     <Text style={[styles.distanceNote, { color: theme.textMuted }]}>
                       Nearest store: {deliveryQuote.store_name} · {deliveryQuote.distance_km} km
@@ -760,6 +815,17 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   distanceNote: { fontSize: 12, marginTop: 8, fontWeight: '600' },
+  locNudge: { marginTop: 10, borderWidth: 1, borderRadius: 10, padding: 10, gap: 8 },
+  locNudgeText: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  locNudgeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 38,
+    borderRadius: 8,
+  },
+  locNudgeBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   freeNudge: { fontSize: 12, fontWeight: '600', marginTop: -4 },
   safe: { flex: 1 },
   topBar: {
