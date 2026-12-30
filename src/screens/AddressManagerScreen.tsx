@@ -169,14 +169,8 @@ export const AddressManagerScreen: React.FC<Props> = ({
   };
 
   const handleSave = async () => {
-    if (
-      !contactName.trim() ||
-      !phone.trim() ||
-      !addressLine.trim() ||
-      !city.trim() ||
-      !zip.trim()
-    ) {
-      showToast({ type: 'error', message: 'Please fill in all address fields.' });
+    if (!contactName.trim() || !phone.trim() || !addressLine.trim()) {
+      showToast({ type: 'error', message: 'Please fill in Full Name, Phone Number and House / Flat / Street.' });
       return;
     }
     if (!/^\d{10}$/.test(phone.trim())) {
@@ -190,6 +184,14 @@ export const AddressManagerScreen: React.FC<Props> = ({
       let point = coords;
       if (!point) {
         point = await getCurrentCoords({ timeoutMs: 6000 });
+      }
+      // without the map location we need Village / City and PIN to find the address
+      if (!point && (!city.trim() || !zip.trim())) {
+        showToast({
+          type: 'error',
+          message: 'Please fill in Village / City and PIN Code, or tap "Use my current location".',
+        });
+        return;
       }
       const payload = {
         contact_person_name: contactName.trim(),
@@ -352,7 +354,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
               <TextInput
                 value={contactName}
                 onChangeText={setContactName}
-                placeholder="Full Name"
+                placeholder="Full Name *"
                 placeholderTextColor={theme.textMuted}
                 style={[
                   styles.input,
@@ -362,7 +364,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
               <TextInput
                 value={phone}
                 onChangeText={(t) => setPhone(t.replace(/\D/g, '').slice(0, 10))}
-                placeholder="Phone Number (10 digits)"
+                placeholder="Phone Number (10 digits) *"
                 placeholderTextColor={theme.textMuted}
                 keyboardType="number-pad"
                 maxLength={10}
@@ -374,27 +376,7 @@ export const AddressManagerScreen: React.FC<Props> = ({
               <TextInput
                 value={addressLine}
                 onChangeText={setAddressLine}
-                placeholder="House / Flat / Street / Landmark"
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.border },
-                ]}
-              />
-              <TextInput
-                value={city}
-                onChangeText={setCity}
-                placeholder="Village / City"
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.input,
-                  { color: theme.text, borderColor: theme.border },
-                ]}
-              />
-              <TextInput
-                value={locality}
-                onChangeText={setLocality}
-                placeholder="Locality (optional)"
+                placeholder="House / Flat / Street / Landmark *"
                 placeholderTextColor={theme.textMuted}
                 style={[
                   styles.input,
@@ -437,30 +419,69 @@ export const AddressManagerScreen: React.FC<Props> = ({
                     : ''}
                 </Text>
               </View>
-              <View style={styles.row}>
-                <TextInput
-                  value={zip}
-                  onChangeText={setZip}
-                  placeholder="PIN Code"
-                  placeholderTextColor={theme.textMuted}
-                  keyboardType="number-pad"
-                  style={[
-                    styles.input,
-                    { flex: 1 },
-                    { color: theme.text, borderColor: theme.border },
-                  ]}
-                />
-              </View>
+              {coords ? (
+                <Text style={[styles.optionalNote, { color: theme.textMuted }]}>
+                  Not needed — your map location is used for delivery.
+                </Text>
+              ) : (
+                <Text style={[styles.optionalNote, { color: theme.textMuted }]}>
+                  No location? Fill in Village / City and PIN Code.
+                </Text>
+              )}
               <TextInput
-                value={country}
-                onChangeText={setCountry}
-                placeholder="Country"
+                value={city}
+                onChangeText={setCity}
+                editable={!coords}
+                placeholder={coords ? 'Village / City' : 'Village / City *'}
                 placeholderTextColor={theme.textMuted}
                 style={[
                   styles.input,
                   { color: theme.text, borderColor: theme.border },
+                  coords ? [styles.inputOff, { backgroundColor: theme.border }] : null,
                 ]}
               />
+              <TextInput
+                value={locality}
+                onChangeText={setLocality}
+                editable={!coords}
+                placeholder="Locality (optional)"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.input,
+                  { color: theme.text, borderColor: theme.border },
+                  coords ? [styles.inputOff, { backgroundColor: theme.border }] : null,
+                ]}
+              />
+              <View style={styles.row}>
+                <TextInput
+                  value={zip}
+                  onChangeText={setZip}
+                  editable={!coords}
+                  placeholder={coords ? 'PIN Code' : 'PIN Code *'}
+                  placeholderTextColor={theme.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  style={[
+                    styles.input,
+                    { flex: 1 },
+                    { color: theme.text, borderColor: theme.border },
+                    coords ? [styles.inputOff, { backgroundColor: theme.border }] : null,
+                  ]}
+                />
+                <TextInput
+                  value={country}
+                  onChangeText={setCountry}
+                  editable={false}
+                  placeholder="Country"
+                  placeholderTextColor={theme.textMuted}
+                  style={[
+                    styles.input,
+                    { flex: 1 },
+                    { color: theme.text, borderColor: theme.border },
+                    [styles.inputOff, { backgroundColor: theme.border }],
+                  ]}
+                />
+              </View>
 
               <TouchableOpacity
                 disabled={saving}
@@ -676,6 +697,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+  inputOff: { opacity: 0.55 },
+  optionalNote: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   locBox: {
     borderWidth: 1,
     borderRadius: 8,
