@@ -90,6 +90,24 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
           data={items}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
+          ListFooterComponent={
+            orderStatus === 'pending' ? (
+              // right under the items, so the customer can find it easily
+              <TouchableOpacity
+                disabled={canceling}
+                onPress={() => setCancelOpen(true)}
+                style={[
+                  styles.cancelBtn,
+                  { borderColor: '#E53935', borderRadius: theme.cardRadius, backgroundColor: theme.surface },
+                ]}
+              >
+                <Ionicons name="close-circle-outline" size={18} color="#E53935" />
+                <Text style={{ color: '#E53935', fontWeight: '700', fontSize: 15 }}>
+                  {canceling ? 'Cancelling...' : 'Cancel order'}
+                </Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
           renderItem={({ item }) => {
             const p = item.product_details;
             const imgUri = p
@@ -200,25 +218,7 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
       />
 
       {orderStatus === 'pending' ? (
-        <View
-          style={{
-            padding: 16,
-            backgroundColor: theme.surface,
-            borderTopWidth: 1,
-            borderTopColor: theme.border,
-          }}
-        >
-          {/* deliberately low-key: a text link that opens the 2-step cancel window */}
-          <TouchableOpacity
-            disabled={canceling}
-            onPress={() => setCancelOpen(true)}
-            style={{ alignItems: 'center', paddingVertical: 6 }}
-            hitSlop={8}
-          >
-            <Text style={{ color: theme.textMuted, fontWeight: '600', fontSize: 13, textDecorationLine: 'underline' }}>
-              {canceling ? 'Cancelling...' : 'Need to cancel this order?'}
-            </Text>
-          </TouchableOpacity>
+        <>
           <CancelOrderSheet
             visible={cancelOpen}
             orderId={orderId}
@@ -241,13 +241,22 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
               }
             }}
           />
-        </View>
+        </>
       ) : null}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  cancelBtn: {
+    marginTop: 14,
+    paddingVertical: 13,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   safe: { flex: 1 },
   topBar: {
     height: 52,
