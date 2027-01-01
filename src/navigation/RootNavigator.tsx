@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -27,6 +28,30 @@ import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
 import { ProductListScreen } from '../screens/ProductListScreen';
 import { RootStackParamList, TabParamList } from './types';
 import { INTRO_BG } from '../components/IntroSplash';
+import { usePop } from '../components/anim';
+
+/** Tab icon: filled + a small bounce when the tab is chosen; the cart icon also bounces when items are added. */
+const TabIcon: React.FC<{
+  outline: keyof typeof Ionicons.glyphMap;
+  filled: keyof typeof Ionicons.glyphMap;
+  focused: boolean;
+  color: string;
+  size: number;
+  bumpKey?: number;
+}> = ({ outline, filled, focused, color, size, bumpKey }) => {
+  // count only the moments the tab becomes active, so the tab being left does not bounce
+  const focusCount = React.useRef(0);
+  const wasFocused = React.useRef(focused);
+  if (focused && !wasFocused.current) focusCount.current += 1;
+  wasFocused.current = focused;
+  const focusPop = usePop(focusCount.current, 1.15);
+  const bump = usePop(bumpKey ?? 0, 1.3);
+  return (
+    <Animated.View style={{ transform: [{ scale: focusPop }, { scale: bump }] }}>
+      <Ionicons name={focused ? filled : outline} size={size} color={color} />
+    </Animated.View>
+  );
+};
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -45,19 +70,23 @@ const MainTabs: React.FC = () => {
           backgroundColor: theme.surface,
           borderTopColor: theme.border,
         },
-        tabBarIcon: ({ color, size }) => {
-          const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
-            Home: 'home-outline',
-            Categories: 'grid-outline',
-            Cart: 'cart-outline',
-            Wishlist: 'heart-outline',
-            Account: 'person-outline',
+        tabBarIcon: ({ color, size, focused }) => {
+          const icons: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
+            Home: ['home-outline', 'home'],
+            Categories: ['grid-outline', 'grid'],
+            Cart: ['cart-outline', 'cart'],
+            Wishlist: ['heart-outline', 'heart'],
+            Account: ['person-outline', 'person'],
           };
+          const [outline, filled] = icons[route.name] || ['ellipse-outline', 'ellipse'];
           return (
-            <Ionicons
-              name={icons[route.name] || 'ellipse-outline'}
-              size={size}
+            <TabIcon
+              outline={outline}
+              filled={filled}
+              focused={focused}
               color={color}
+              size={size}
+              bumpKey={route.name === 'Cart' ? cartCount : undefined}
             />
           );
         },

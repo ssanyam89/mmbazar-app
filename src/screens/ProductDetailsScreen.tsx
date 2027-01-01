@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Dimensions,
   FlatList,
   ScrollView,
@@ -20,6 +21,7 @@ import { DELIVERY } from '../config/delivery';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/ProductCard';
+import { PressableScale, usePop } from '../components/anim';
 import { addToWishlist, removeFromWishlist } from '../services/customerService';
 import {
   addToCart,
@@ -61,6 +63,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
+  const heartPop = usePop(wishlisted, 1.4);
 
   const [selectedColor, setSelectedColor] = useState<string | undefined>();
   const [selectedChoices, setSelectedChoices] = useState<
@@ -283,11 +286,13 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
             }
           }}
         >
-          <Ionicons
-            name={wishlisted ? 'heart' : 'heart-outline'}
-            size={22}
-            color={wishlisted ? '#DC2626' : theme.text}
-          />
+          <Animated.View style={{ transform: [{ scale: heartPop }] }}>
+            <Ionicons
+              name={wishlisted ? 'heart' : 'heart-outline'}
+              size={22}
+              color={wishlisted ? '#DC2626' : theme.text}
+            />
+          </Animated.View>
         </TouchableOpacity>
       </View>
 
@@ -705,7 +710,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
             </View>
 
             <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity
+              <PressableScale
                 disabled={adding}
                 onPress={() => handleAddToCart(false)}
                 style={[
@@ -720,9 +725,9 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
                 <Text style={[styles.addBtnText, { color: '#111827' }]}>
                   Add to Cart
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
 
-              <TouchableOpacity
+              <PressableScale
                 disabled={adding}
                 onPress={() => handleAddToCart(true)}
                 style={[
@@ -738,7 +743,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ route, navigation }) => 
                 ) : (
                   <Text style={styles.addBtnText}>Buy Now</Text>
                 )}
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
         </>

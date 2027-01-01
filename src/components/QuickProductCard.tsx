@@ -6,6 +6,8 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { ProductItem } from '../types/config';
 import { formatPrice, getDiscountedPrice, resolveImageUrl } from '../utils/format';
+import { Animated } from 'react-native';
+import { PopInView, PressableScale, usePop } from './anim';
 
 interface Props {
   product: ProductItem;
@@ -60,6 +62,8 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
   const needsOptions = productNeedsOptions(product);
   const line = lines[product.id];
   const unitText = product.unit ? `${minQty} ${product.unit}` : '';
+  // the number bounces a little each time the quantity changes
+  const qtyPop = usePop(line?.qty ?? 0, 1.35);
 
   const renderAction = () => {
     if (outOfStock) {
@@ -72,7 +76,7 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
     if (line && line.qty > 0 && !needsOptions) {
       const canAddMore = product.product_type === 'digital' || line.qty < stock || product.current_stock === undefined;
       return (
-        <View style={[styles.stepper, { backgroundColor: theme.primary }]}>
+        <PopInView style={[styles.stepper, { backgroundColor: theme.primary }]}>
           <TouchableOpacity
             hitSlop={8}
             style={styles.stepBtn}
@@ -81,7 +85,9 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
           >
             <Ionicons name="remove" size={16} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.stepQty} maxFontSizeMultiplier={1.15}>{line.qty}</Text>
+          <Animated.Text style={[styles.stepQty, { transform: [{ scale: qtyPop }] }]} maxFontSizeMultiplier={1.15}>
+            {line.qty}
+          </Animated.Text>
           <TouchableOpacity
             hitSlop={8}
             style={[styles.stepBtn, !canAddMore && { opacity: 0.4 }]}
@@ -91,27 +97,27 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
           >
             <Ionicons name="add" size={16} color="#FFFFFF" />
           </TouchableOpacity>
-        </View>
+        </PopInView>
       );
     }
     return (
       <View style={styles.addWrap}>
-        <TouchableOpacity
-          activeOpacity={0.8}
+        <PressableScale
+          scaleTo={0.88}
           onPress={() => (needsOptions ? onPress?.() : addProduct(product))}
           style={[styles.add, { borderColor: theme.primary, backgroundColor: theme.primaryLight }]}
           accessibilityLabel={`Add ${product.name}`}
         >
           <Text style={[styles.addText, { color: theme.primary }]} maxFontSizeMultiplier={1.15}>ADD</Text>
-        </TouchableOpacity>
+        </PressableScale>
         {needsOptions ? <Text style={[styles.optionsHint, { color: theme.textMuted }]} maxFontSizeMultiplier={1.15}>options</Text> : null}
       </View>
     );
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
+    <PressableScale
+      scaleTo={0.97}
       onPress={onPress}
       style={[styles.card, { width, backgroundColor: theme.cardBg, borderColor: theme.border, borderRadius: theme.cardRadius }]}
     >
@@ -168,7 +174,7 @@ const QuickProductCardBase: React.FC<Props> = ({ product, onPress, width = 140 }
           {renderAction()}
         </View>
       </View>
-    </TouchableOpacity>
+    </PressableScale>
   );
 };
 

@@ -41,6 +41,8 @@ import {
   updateAddress,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
+import { OrderSuccessOverlay } from '../components/OrderSuccessOverlay';
+import { PressableScale } from '../components/anim';
 import { getFreeDeliveryNudge } from '../utils/freeDelivery';
 import { DELIVERY } from '../config/delivery';
 import { getCurrentCoords, requestLocationPermission } from '../utils/location';
@@ -239,6 +241,9 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
   const deliveryEta =
     selectedShipping?.duration || DELIVERY.checkoutBanner;
 
+  // "Order placed!" celebration; when it closes we go to My Orders
+  const [celebrate, setCelebrate] = useState<string | null>(null);
+
   const handlePlaceOrder = async () => {
     if (!selectedAddress?.id) {
       Alert.alert(
@@ -295,8 +300,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
         }
         if (paid) {
           await refreshCartCount();
-          showToast({ type: 'success', message: 'Payment successful! Order placed.' });
-          navigation.replace('Orders');
+          setCelebrate('Payment successful. Thank you for shopping with MM Bazar!\nWe are packing your order.');
         } else if (result.type === 'success') {
           showToast({ type: 'error', message: 'Payment failed. No money was taken, please try again.' });
         } else {
@@ -319,8 +323,7 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
         coupon_discount: couponDiscount,
       });
       await refreshCartCount();
-      showToast({ type: 'success', message: 'Order placed successfully!' });
-      navigation.replace('Orders');
+      setCelebrate('Thank you for shopping with MM Bazar!\nPay cash when your order arrives.');
     } catch (err) {
       showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not place order' });
     } finally {
@@ -812,7 +815,8 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                 {formatPrice(bill.toPay, config)}
               </Text>
             </View>
-            <TouchableOpacity
+            <PressableScale
+              scaleTo={0.96}
               disabled={placing || outOfRange || (paymentMode === 'cod' && cod !== null && !cod.cod_available)}
               onPress={handlePlaceOrder}
               style={[
@@ -831,10 +835,18 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
                   {paymentMode === 'online' ? 'Pay & Place Order' : 'Place Order'}
                 </Text>
               )}
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </>
       )}
+      <OrderSuccessOverlay
+        visible={celebrate !== null}
+        message={celebrate ?? undefined}
+        onDone={() => {
+          setCelebrate(null);
+          navigation.replace('Orders');
+        }}
+      />
     </SafeAreaView>
   );
 };

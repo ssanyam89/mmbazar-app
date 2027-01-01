@@ -28,6 +28,14 @@ import {
 import { formatPrice, resolveImageUrl } from '../utils/format';
 import { getFreeDeliveryNudge } from '../utils/freeDelivery';
 import { addToCart } from '../services/productService';
+import { FadeInView, PressableScale, usePop } from '../components/anim';
+import { Animated } from 'react-native';
+
+/** Quantity number that bounces when it changes. */
+const PopText: React.FC<{ value: number | string; style: object }> = ({ value, style }) => {
+  const scale = usePop(value, 1.3);
+  return <Animated.Text style={[style, { transform: [{ scale }] }]}>{value}</Animated.Text>;
+};
 
 export const CartScreen: React.FC = () => {
   const { config, theme } = useAppConfig();
@@ -187,7 +195,7 @@ export const CartScreen: React.FC = () => {
               />
             }
             contentContainerStyle={styles.list}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const imgUri = resolveImageUrl(
                 item.thumbnail_full_url,
                 config?.base_urls?.product_thumbnail_url,
@@ -199,6 +207,7 @@ export const CartScreen: React.FC = () => {
               );
 
               return (
+                <FadeInView delay={Math.min(index, 6) * 50}>
                 <View
                   style={[
                     styles.card,
@@ -264,9 +273,7 @@ export const CartScreen: React.FC = () => {
                             color={item.quantity <= 1 ? '#DC2626' : theme.text}
                           />
                         </TouchableOpacity>
-                        <Text style={[styles.qtyText, { color: theme.text }]}>
-                          {item.quantity}
-                        </Text>
+                        <PopText value={item.quantity} style={[styles.qtyText, { color: theme.text }]} />
                         <TouchableOpacity
                           disabled={busyId === item.id}
                           onPress={() =>
@@ -292,6 +299,7 @@ export const CartScreen: React.FC = () => {
                     </View>
                   </View>
                 </View>
+                </FadeInView>
               );
             }}
           />
@@ -366,7 +374,8 @@ export const CartScreen: React.FC = () => {
               </Text>
             </View>
 
-            <TouchableOpacity
+            <PressableScale
+              scaleTo={0.96}
               onPress={handleCheckout}
               style={[
                 styles.checkoutBtn,
@@ -377,7 +386,7 @@ export const CartScreen: React.FC = () => {
               ]}
             >
               <Text style={styles.checkoutText}>Proceed to Checkout</Text>
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </>
       )}

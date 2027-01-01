@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
 import { resolveImageUrl } from '../utils/format';
+import { usePop } from './anim';
 
 /**
  * Small floating "View cart" pill (Blinkit style): up to 3 product photos,
@@ -17,8 +18,19 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { config, theme, activeTheme } = useAppConfig();
   const { cartCount, items } = useCart();
+  const show = activeTheme === 'quick_commerce' && cartCount > 0;
 
-  if (activeTheme !== 'quick_commerce' || cartCount <= 0) return null;
+  // slides up when the first item is added, and gives a small bounce every time the count changes
+  const enter = useRef(new Animated.Value(show ? 1 : 0)).current;
+  const pop = usePop(cartCount, 1.08);
+  useEffect(() => {
+    if (show) {
+      enter.setValue(0);
+      Animated.timing(enter, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+    }
+  }, [show, enter]);
+
+  if (!show) return null;
 
   // newest items first, max 3 photos
   const thumbs = [...items]
@@ -28,7 +40,20 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
     .slice(0, 3);
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        styles.wrap,
+        {
+          bottom,
+          opacity: enter,
+          transform: [
+            { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) },
+            { scale: pop },
+          ],
+        },
+      ]}
+    >
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => navigation.navigate('MainTabs', { screen: 'Cart' })}
@@ -56,7 +81,7 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
           <Ionicons name="chevron-forward" size={17} color={theme.primary} />
         </View>
       </TouchableOpacity>
-    </View>
+    </Animated.View>
   );
 };
 
