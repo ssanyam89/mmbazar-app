@@ -7,7 +7,7 @@ export const API_V1_URL = `${API_BASE_URL}/api/v1`;
  * Can be changed later with an OTA update (no new build needed).
  */
 export const GOOGLE_AUTH = {
-  webClientId: '',
+  webClientId: '964827204155-3k9i3karqugamc5e6r6dc1bcvuuk80j3.apps.googleusercontent.com',
 };
 
 export const ENDPOINTS = {
