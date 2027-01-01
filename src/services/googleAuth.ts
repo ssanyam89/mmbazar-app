@@ -85,7 +85,16 @@ export async function signInWithGoogle(): Promise<GoogleAccount | null> {
         throw new Error('Google Play services are not available on this phone.');
       }
     }
-    throw new Error('Google sign-in failed. Please try again or use email and password.');
+    const code = isErrorWithCode(err) ? String(err.code) : '';
+    if (code === '10' || code === 'DEVELOPER_ERROR') {
+      // SHA-1 of the installed app is not registered as an Android OAuth client in the same Google Cloud project
+      throw new Error('Google sign-in is not set up for this app version yet (code 10). Please use email and password for now.');
+    }
+    if (code === '7' || code === 'NETWORK_ERROR') {
+      throw new Error('No internet connection. Please check your network and try again.');
+    }
+    const detail = code || (err instanceof Error ? err.message : '');
+    throw new Error(`Google sign-in failed${detail ? ` (${detail})` : ''}. Please try again or use email and password.`);
   }
 }
 
