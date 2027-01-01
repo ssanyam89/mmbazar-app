@@ -368,3 +368,21 @@ export async function startOnlinePayment(params: {
   }
   return res.redirect_link;
 }
+
+/** The payment id inside a payment link (…/pay/?payment_id=<uuid>). */
+export function paymentIdFromLink(link: string): string | null {
+  const m = /[?&]payment_id=([0-9a-fA-F-]{36})/.exec(link);
+  return m ? m[1] : null;
+}
+
+/** Asks the server whether a payment was completed (used when the payment browser was closed by hand). */
+export async function isPaymentCompleted(paymentId: string): Promise<boolean> {
+  try {
+    const res = await apiRequest<{ is_paid?: boolean }>(ENDPOINTS.DIGITAL_PAYMENT_STATUS, {
+      query: { payment_id: paymentId },
+    });
+    return res?.is_paid === true;
+  } catch {
+    return false;
+  }
+}

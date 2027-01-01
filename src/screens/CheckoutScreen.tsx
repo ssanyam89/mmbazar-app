@@ -36,6 +36,8 @@ import {
   placeCodOrder,
   ShippingMethodItem,
   startOnlinePayment,
+  paymentIdFromLink,
+  isPaymentCompleted,
   updateAddress,
 } from '../services/customerService';
 import { formatPrice } from '../utils/format';
@@ -278,7 +280,20 @@ export const CheckoutScreen: React.FC<Props> = ({ navigation }) => {
         });
         // Razorpay page opens in an in-app browser and comes back to the app when done
         const result = await WebBrowser.openAuthSessionAsync(link, PAYMENT_RETURN_URL);
-        if (result.type === 'success' && /flag=success/.test(result.url)) {
+        let paid = result.type === 'success' && /flag=success/.test(result.url);
+        if (!paid && result.type !== 'success') {
+          // the customer closed the browser: the payment may still have gone through, so ask the server
+          const paymentId = paymentIdFromLink(link);
+          if (paymentId) {
+            paid = await isPaymentCompleted(paymentId);
+            if (!paid) {
+              // a UPI payment can take a few seconds to be confirmed
+              await new Promise((r) => setTimeout(r, 2500));
+              paid = await isPaymentCompleted(paymentId);
+            }
+          }
+        }
+        if (paid) {
           await refreshCartCount();
           showToast({ type: 'success', message: 'Payment successful! Order placed.' });
           navigation.replace('Orders');
