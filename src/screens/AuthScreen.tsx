@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -459,7 +460,7 @@ export const AuthScreen: React.FC<Props> = ({ route, navigation }) => {
                     <ActivityIndicator color={theme.primary} />
                   ) : (
                     <>
-                      <Ionicons name="logo-google" size={20} color="#EA4335" />
+                      <Image source={require('../../assets/google-g.png')} style={styles.googleIcon} resizeMode="contain" />
                       <Text style={[styles.googleText, { color: theme.text }]}>
                         {mode === 'login' ? 'Continue with Google' : 'Sign up with Google'}
                       </Text>
@@ -732,6 +733,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   googleText: { fontSize: 15, fontWeight: '700' },
+  googleIcon: { width: 20, height: 20 },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
   orLine: { flex: 1, height: 1 },
   orText: { fontSize: 12, fontWeight: '600' },
