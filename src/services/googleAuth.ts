@@ -29,14 +29,25 @@ function loadModule(): GoogleModule | null {
   return mod;
 }
 
+const isOn = (value: unknown): boolean =>
+  value === true || value === 1 || value === '1' || value === 'on' || value === 'true';
+
 /**
- * Shown on Android whenever a Web client ID is set and the Google library is in this build.
- * (Not tied to the admin "Social media login" switch: that one also turns on the website's own
- * Google button, which needs separate web settings.)
+ * Shown on Android when the admin has Google login switched on
+ * (Admin → System Settings → Login Settings → Social login + Google), a Web client ID is set,
+ * and the Google library is in this build. The same switch controls the website's Google button.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function isGoogleSignInAvailable(_config?: AppConfig | null): boolean {
+export function isGoogleSignInAvailable(config: AppConfig | null): boolean {
   if (Platform.OS !== 'android' || !GOOGLE_AUTH.webClientId) return false;
+  const login = (config as unknown as {
+    customer_login?: {
+      login_option?: { social_login?: unknown } | null;
+      social_media_login_options?: { google?: unknown } | null;
+    };
+  } | null)?.customer_login;
+  if (!login || !isOn(login.login_option?.social_login) || !isOn(login.social_media_login_options?.google)) {
+    return false;
+  }
   return loadModule() !== null;
 }
 
