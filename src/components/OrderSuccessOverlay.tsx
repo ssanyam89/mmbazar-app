@@ -8,7 +8,7 @@ const YELLOW = '#FFD600';
 const GREEN = '#22C55E';
 const CONFETTI_COLORS = [YELLOW, GREEN, '#F97316', '#EC4899', '#38BDF8', '#FFFFFF'];
 const PIECES = 38;
-const AUTO_CLOSE_MS = 3600;
+const AUTO_CLOSE_MS = 4000;
 
 type Piece = {
   x: number;
@@ -66,22 +66,23 @@ export const OrderSuccessOverlay: React.FC<{
     [backdrop, circle, tick, ring, text, ...fall].forEach((v) => v.setValue(0));
 
     Animated.parallel([
-      Animated.timing(backdrop, { toValue: 1, duration: 220, useNativeDriver: true }),
+      // the whole entrance (tick, ring and text) takes 1 second
+      Animated.timing(backdrop, { toValue: 1, duration: 300, useNativeDriver: true }),
       Animated.sequence([
-        Animated.delay(120),
-        Animated.spring(circle, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }),
+        Animated.delay(150),
+        Animated.timing(circle, { toValue: 1, duration: 500, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true }),
       ]),
       Animated.sequence([
-        Animated.delay(330),
-        Animated.spring(tick, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 16 }),
+        Animated.delay(450),
+        Animated.timing(tick, { toValue: 1, duration: 400, easing: Easing.out(Easing.back(2.2)), useNativeDriver: true }),
       ]),
       Animated.sequence([
-        Animated.delay(300),
-        Animated.timing(ring, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.delay(400),
+        Animated.timing(ring, { toValue: 1, duration: 600, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       ]),
       Animated.sequence([
-        Animated.delay(480),
-        Animated.timing(text, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.delay(600),
+        Animated.timing(text, { toValue: 1, duration: 400, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       ]),
       ...pieces.map((p, i) =>
         Animated.sequence([
@@ -99,7 +100,7 @@ export const OrderSuccessOverlay: React.FC<{
   function close() {
     if (done.current) return;
     done.current = true;
-    Animated.timing(backdrop, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => onDone());
+    Animated.timing(backdrop, { toValue: 0, duration: 300, useNativeDriver: true }).start(() => onDone());
   }
 
   if (!visible) return null;

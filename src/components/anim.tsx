@@ -15,6 +15,11 @@ import {
  * Only React Native's own Animated (native driver), so no new native code and it works over OTA.
  */
 
+/** Length of the small animations across the app (0.5 s). */
+export const ANIM_MS = 500;
+/** Press feedback: 0.25 s in + 0.25 s back out = 0.5 s. */
+const PRESS_MS = ANIM_MS / 2;
+
 const OUTER_KEYS = new Set([
   'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf',
   'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
@@ -34,7 +39,13 @@ export const PressableScale: React.FC<
     (OUTER_KEYS.has(key) ? outer : inner)[key] = flat[key];
   });
   const to = (value: number) =>
-    Animated.spring(scale, { toValue: value, useNativeDriver: true, speed: 40, bounciness: value === 1 ? 10 : 0 }).start();
+    Animated.timing(scale, {
+      toValue: value,
+      duration: PRESS_MS,
+      // pressing in is smooth, letting go springs back a little past 1
+      easing: value === 1 ? Easing.out(Easing.back(2)) : Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
 
   return (
     <Pressable
@@ -68,8 +79,8 @@ export function usePop(trigger: unknown, amount = 1.18): Animated.Value {
     }
     scale.setValue(1);
     Animated.sequence([
-      Animated.timing(scale, { toValue: amount, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 12 }),
+      Animated.timing(scale, { toValue: amount, duration: ANIM_MS * 0.4, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: ANIM_MS * 0.6, easing: Easing.out(Easing.back(2.5)), useNativeDriver: true }),
     ]).start();
   }, [trigger, amount, scale]);
   return scale;
@@ -86,7 +97,7 @@ export const FadeInView: React.FC<{
   useEffect(() => {
     Animated.timing(progress, {
       toValue: 1,
-      duration: 320,
+      duration: ANIM_MS,
       delay,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
@@ -114,7 +125,7 @@ export const PopInView: React.FC<{ style?: StyleProp<ViewStyle>; children?: Reac
 }) => {
   const scale = useRef(new Animated.Value(0.75)).current;
   useEffect(() => {
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 12 }).start();
+    Animated.timing(scale, { toValue: 1, duration: ANIM_MS, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
   }, [scale]);
   return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
 };

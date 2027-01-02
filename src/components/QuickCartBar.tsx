@@ -8,7 +8,7 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useCart } from '../context/CartContext';
 import { RootStackParamList } from '../navigation/types';
 import { resolveImageUrl } from '../utils/format';
-import { usePop } from './anim';
+import { ANIM_MS, usePop } from './anim';
 
 /**
  * Small floating "View cart" pill (Blinkit style): up to 3 product photos,
@@ -26,7 +26,7 @@ export const QuickCartBar: React.FC<{ bottom?: number }> = ({ bottom = 12 }) => 
   useEffect(() => {
     if (show) {
       enter.setValue(0);
-      Animated.timing(enter, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+      Animated.timing(enter, { toValue: 1, duration: ANIM_MS, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
     }
   }, [show, enter]);
 
