@@ -38,6 +38,9 @@ export type RootStackParamList = {
   OrderDetails: {
     orderId: number;
     orderStatus?: string;
+    paymentMethod?: string;
+    paymentStatus?: string;
+    orderAmount?: number;
   };
   ProfileEdit: undefined;
   Auth:

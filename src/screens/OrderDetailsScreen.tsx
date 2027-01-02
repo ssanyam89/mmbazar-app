@@ -14,11 +14,18 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { useToast } from '../context/ToastContext';
 import { RootStackParamList } from '../navigation/types';
+import * as WebBrowser from 'expo-web-browser';
 import {
   cancelOrder,
+  canPayOrderOnline,
   fetchOrderDetails,
+  isPaymentCompleted,
   OrderDetailItem,
+  paymentIdFromLink,
+  PAYMENT_RETURN_URL,
+  startCodOrderPayment,
 } from '../services/customerService';
+import { PressableScale } from '../components/anim';
 import { formatPrice, resolveImageUrl } from '../utils/format';
 import { ReturnRequestModal } from '../components/ReturnRequestModal';
 import { CancelOrderSheet } from '../components/CancelOrderSheet';
@@ -33,7 +40,7 @@ const RETURN_STATUS: Record<number, { label: string; color: string }> = {
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderDetails'>;
 
 export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
-  const { orderId, orderStatus } = route.params;
+  const { orderId, orderStatus, paymentMethod, paymentStatus, orderAmount } = route.params;
   const { config, theme } = useAppConfig();
   const { showToast } = useToast();
 
@@ -42,6 +49,48 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   const [canceling, setCanceling] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [returnItem, setReturnItem] = useState<OrderDetailItem | null>(null);
+
+  // "Pay online" for a Cash on Delivery order, like Flipkart
+  const [paidOnline, setPaidOnline] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const showPayOnline =
+    !paidOnline &&
+    !!orderAmount &&
+    orderAmount > 0 &&
+    canPayOrderOnline({ payment_method: paymentMethod, payment_status: paymentStatus, order_status: orderStatus });
+
+  const handlePayOnline = async () => {
+    if (paying) return;
+    setPaying(true);
+    try {
+      const link = await startCodOrderPayment(orderId);
+      const result = await WebBrowser.openAuthSessionAsync(link, PAYMENT_RETURN_URL);
+      let paid = result.type === 'success' && /flag=success/.test(result.url);
+      if (!paid && result.type !== 'success') {
+        // the browser was closed by hand: the payment may still have gone through
+        const paymentId = paymentIdFromLink(link);
+        if (paymentId) {
+          paid = await isPaymentCompleted(paymentId);
+          if (!paid) {
+            await new Promise((r) => setTimeout(r, 2500));
+            paid = await isPaymentCompleted(paymentId);
+          }
+        }
+      }
+      if (paid) {
+        setPaidOnline(true);
+        showToast({ type: 'success', message: 'Payment successful! Your order is now paid.' });
+      } else if (result.type === 'success') {
+        showToast({ type: 'error', message: 'Payment failed. No money was taken, you can pay cash on delivery.' });
+      } else {
+        showToast({ type: 'info', message: 'Payment cancelled. You can pay cash on delivery.' });
+      }
+    } catch (err) {
+      showToast({ type: 'error', message: err instanceof Error ? err.message : 'Could not start the payment' });
+    } finally {
+      setPaying(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -91,7 +140,37 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListFooterComponent={
-            orderStatus === 'pending' ? (
+            <>
+            {showPayOnline ? (
+              <View
+                style={[
+                  styles.payBox,
+                  { backgroundColor: theme.surface, borderColor: theme.border, borderRadius: theme.cardRadius },
+                ]}
+              >
+                <Text style={[styles.payText, { color: theme.text }]}>Pay online for a smooth doorstep experience</Text>
+                <PressableScale
+                  disabled={paying}
+                  onPress={handlePayOnline}
+                  style={[styles.payBtn, { borderColor: theme.primary, borderRadius: 10 }]}
+                  accessibilityRole="button"
+                >
+                  {paying ? (
+                    <ActivityIndicator color={theme.primary} />
+                  ) : (
+                    <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 16 }}>
+                      Pay {formatPrice(orderAmount || 0, config)}
+                    </Text>
+                  )}
+                </PressableScale>
+              </View>
+            ) : paidOnline ? (
+              <View style={[styles.payBox, { backgroundColor: '#ECFDF3', borderColor: '#A7F3D0', borderRadius: theme.cardRadius }]}>
+                <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+                <Text style={[styles.payText, { color: '#166534', fontWeight: '700' }]}>Paid online. Nothing to pay at delivery.</Text>
+              </View>
+            ) : null}
+            {orderStatus === 'pending' ? (
               // right under the items, so the customer can find it easily
               <TouchableOpacity
                 disabled={canceling}
@@ -106,7 +185,8 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
                   {canceling ? 'Cancelling...' : 'Cancel order'}
                 </Text>
               </TouchableOpacity>
-            ) : undefined
+            ) : null}
+            </>
           }
           renderItem={({ item }) => {
             const p = item.product_details;
@@ -248,6 +328,23 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  payBox: {
+    marginTop: 14,
+    padding: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  payText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  payBtn: {
+    borderWidth: 1.5,
+    paddingHorizontal: 18,
+    height: 44,
+    minWidth: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cancelBtn: {
     marginTop: 14,
     paddingVertical: 13,

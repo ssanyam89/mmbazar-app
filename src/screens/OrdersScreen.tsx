@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppConfig } from '../context/AppConfigContext';
 import { RootStackParamList } from '../navigation/types';
-import { fetchOrders, OrderItem } from '../services/customerService';
+import { canPayOrderOnline, fetchOrders, OrderItem } from '../services/customerService';
 import { formatPrice } from '../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Orders'>;
@@ -37,9 +38,12 @@ export const OrdersScreen: React.FC<Props> = ({ navigation }) => {
     }
   }, []);
 
-  useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+  // reload every time the list is shown, so a cancel or an online payment shows up straight away
+  useFocusEffect(
+    useCallback(() => {
+      loadOrders();
+    }, [loadOrders])
+  );
 
   return (
     <SafeAreaView
@@ -95,6 +99,9 @@ export const OrdersScreen: React.FC<Props> = ({ navigation }) => {
                 navigation.navigate('OrderDetails', {
                   orderId: item.id,
                   orderStatus: item.order_status,
+                  paymentMethod: item.payment_method,
+                  paymentStatus: item.payment_status,
+                  orderAmount: Number(item.order_amount) || 0,
                 })
               }
               style={[
@@ -132,7 +139,15 @@ export const OrdersScreen: React.FC<Props> = ({ navigation }) => {
               </View>
 
               <Text style={{ fontSize: 12, color: theme.textMuted }}>
-                Payment: {item.payment_method} ({item.payment_status})
+                {item.payment_status === 'paid'
+                  ? item.payment_method === 'cash_on_delivery'
+                    ? 'Paid (cash on delivery)'
+                    : 'Paid online'
+                  : canPayOrderOnline(item)
+                    ? 'Cash on Delivery · Pay online available'
+                    : item.payment_method === 'cash_on_delivery'
+                      ? 'Cash on Delivery'
+                      : `Payment: ${item.payment_status}`}
               </Text>
             </TouchableOpacity>
           )}

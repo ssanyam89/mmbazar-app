@@ -386,3 +386,24 @@ export async function isPaymentCompleted(paymentId: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Order statuses where a Cash on Delivery order can still be paid online (same list as the server). */
+const PAY_ONLINE_STATUSES = ['pending', 'confirmed', 'processing', 'out_for_delivery'];
+
+export function canPayOrderOnline(order: { payment_method?: string; payment_status?: string; order_status?: string }): boolean {
+  return (
+    order.payment_method === 'cash_on_delivery' &&
+    order.payment_status !== 'paid' &&
+    PAY_ONLINE_STATUSES.includes(String(order.order_status))
+  );
+}
+
+/** Starts an online payment for a Cash on Delivery order; returns the Razorpay page link. */
+export async function startCodOrderPayment(orderId: number): Promise<string> {
+  const res = await apiRequest<{ redirect_link?: string; message?: string }>(ENDPOINTS.ORDER_PAY_ONLINE, {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId }),
+  });
+  if (!res?.redirect_link) throw new Error(res?.message || 'Online payment is not available right now');
+  return res.redirect_link;
+}

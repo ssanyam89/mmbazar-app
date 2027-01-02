@@ -67,6 +67,7 @@ export const ENDPOINTS = {
   ORDER_LIST: '/customer/order/list',
   ORDER_DETAILS: '/customer/order/details',
   ORDER_CANCEL: '/order/cancel-order',
+  ORDER_PAY_ONLINE: '/customer/order/pay-online',
   ORDER_RETURN_INFO: '/customer/order/refund',
   ORDER_RETURN_STORE: '/customer/order/refund-store',
   COUPON_APPLY: '/coupon/apply',
