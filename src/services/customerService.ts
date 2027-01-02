@@ -203,10 +203,20 @@ export async function fetchOrderDetails(
   return Array.isArray(res) ? res : [];
 }
 
-export async function cancelOrder(orderId: number, reason?: string): Promise<unknown> {
-  return apiRequest(ENDPOINTS.ORDER_CANCEL, {
-    query: { order_id: orderId, reason: reason || undefined },
+/**
+ * Cancels an order. A paid order also sends where to put the refund (UPI / bank) — in the body,
+ * never in the web address. Returns the server's message.
+ */
+export async function cancelOrder(
+  orderId: number,
+  reason?: string,
+  refund?: Record<string, string>
+): Promise<string> {
+  const res = await apiRequest<{ message?: string } | string>(ENDPOINTS.ORDER_CANCEL, {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId, reason: reason || undefined, ...(refund || {}) }),
   });
+  return typeof res === 'string' ? res : res?.message || '';
 }
 
 /** Permanently delete the signed-in customer's account (store requirement). */
@@ -313,6 +323,8 @@ export async function submitReturnRequest(payload: {
   reason: string;
   type: ReturnRequestType;
   exchangeNote?: string;
+  /** UPI / bank details for the money back (returns only) */
+  refund?: Record<string, string>;
 }): Promise<unknown> {
   return apiRequest(ENDPOINTS.ORDER_RETURN_STORE, {
     method: 'POST',
@@ -322,6 +334,7 @@ export async function submitReturnRequest(payload: {
       refund_reason: payload.reason.trim(),
       request_type: payload.type,
       exchange_note: payload.type === 'exchange' ? (payload.exchangeNote || '').trim() : null,
+      ...(payload.type === 'return' ? payload.refund || {} : {}),
     }),
   });
 }

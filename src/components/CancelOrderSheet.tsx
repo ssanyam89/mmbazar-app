@@ -14,6 +14,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppConfig } from '../context/AppConfigContext';
+import {
+  checkRefundDetails,
+  EMPTY_REFUND_DETAILS,
+  RefundDetails,
+  RefundDetailsForm,
+  refundDetailsPayload,
+} from './RefundDetailsForm';
 
 /** Same list as the website (resources/themes/quick_commerce/.../order cancel window). */
 export const CANCEL_REASONS = [
@@ -31,26 +38,42 @@ type Props = {
   orderId: number;
   submitting: boolean;
   onClose: () => void;
+  /** the order was paid online: ask where to send the refund (UPI or bank) */
+  needsRefund?: boolean;
+  /** e.g. "₹755.00" */
+  refundAmountText?: string;
   /** called only after the customer picked a reason AND confirmed on the second screen */
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, refund?: Record<string, string>) => void;
 };
 
 /**
  * Two-step cancel (like Flipkart): 1) why do you want to cancel? (a reason is required, "Other" needs
  * a few words), 2) a final "are you sure" screen where keeping the order is the big button.
  */
-export const CancelOrderSheet: React.FC<Props> = ({ visible, orderId, submitting, onClose, onConfirm }) => {
+export const CancelOrderSheet: React.FC<Props> = ({
+  visible,
+  orderId,
+  submitting,
+  needsRefund,
+  refundAmountText,
+  onClose,
+  onConfirm,
+}) => {
   const { theme } = useAppConfig();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<1 | 2>(1);
   const [choice, setChoice] = useState<string | null>(null);
   const [otherText, setOtherText] = useState('');
+  const [refund, setRefund] = useState<RefundDetails>(EMPTY_REFUND_DETAILS);
+  const [refundError, setRefundError] = useState('');
 
   useEffect(() => {
     if (visible) {
       setStep(1);
       setChoice(null);
       setOtherText('');
+      setRefund(EMPTY_REFUND_DETAILS);
+      setRefundError('');
     }
   }, [visible]);
 
@@ -110,7 +133,7 @@ export const CancelOrderSheet: React.FC<Props> = ({ visible, orderId, submitting
               ) : null}
             </ScrollView>
           ) : (
-            <ScrollView contentContainerStyle={styles.body}>
+            <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
               <View style={[styles.keepCard, { backgroundColor: theme.primaryLight }]}>
                 <Ionicons name="bicycle" size={34} color={theme.primary} />
                 <Text style={[styles.keepTitle, { color: theme.text }]}>Your order is on its way to being packed!</Text>
@@ -129,6 +152,19 @@ export const CancelOrderSheet: React.FC<Props> = ({ visible, orderId, submitting
               ) : null}
               <Text style={[styles.reasonLabel, { color: theme.textMuted }]}>Your reason</Text>
               <Text style={[styles.reasonValue, { color: theme.text }]}>{reason}</Text>
+              {needsRefund ? (
+                <View style={{ marginTop: 10 }}>
+                  <RefundDetailsForm
+                    value={refund}
+                    onChange={(v) => {
+                      setRefund(v);
+                      setRefundError('');
+                    }}
+                    amountText={refundAmountText}
+                    error={refundError}
+                  />
+                </View>
+              ) : null}
             </ScrollView>
           )}
 
@@ -154,7 +190,12 @@ export const CancelOrderSheet: React.FC<Props> = ({ visible, orderId, submitting
                 </TouchableOpacity>
                 <TouchableOpacity
                   disabled={submitting}
-                  onPress={() => onConfirm(reason)}
+                  onPress={() => {
+                    if (!needsRefund) return onConfirm(reason);
+                    const error = checkRefundDetails(refund);
+                    setRefundError(error);
+                    if (!error) onConfirm(reason, refundDetailsPayload(refund));
+                  }}
                   style={styles.linkBtn}
                   activeOpacity={0.7}
                 >

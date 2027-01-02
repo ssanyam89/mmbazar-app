@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
+  checkRefundDetails,
+  EMPTY_REFUND_DETAILS,
+  RefundDetails,
+  RefundDetailsForm,
+  refundDetailsPayload,
+} from './RefundDetailsForm';
+import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
@@ -47,6 +54,7 @@ export const ReturnRequestModal: React.FC<Props> = ({
   const [type, setType] = useState<ReturnRequestType>('return');
   const [reason, setReason] = useState('');
   const [exchangeNote, setExchangeNote] = useState('');
+  const [refund, setRefund] = useState<RefundDetails>(EMPTY_REFUND_DETAILS);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -56,6 +64,7 @@ export const ReturnRequestModal: React.FC<Props> = ({
     setType('return');
     setReason('');
     setExchangeNote('');
+    setRefund(EMPTY_REFUND_DETAILS);
     setError(null);
     setLoading(true);
     fetchReturnInfo(orderDetailsId)
@@ -84,6 +93,14 @@ export const ReturnRequestModal: React.FC<Props> = ({
       setError('Please tell us which size or colour you want.');
       return;
     }
+    if (type === 'return') {
+      // money back is sent by hand: ask where to send it
+      const refundError = checkRefundDetails(refund);
+      if (refundError) {
+        setError(refundError);
+        return;
+      }
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -93,6 +110,7 @@ export const ReturnRequestModal: React.FC<Props> = ({
         reason,
         type,
         exchangeNote,
+        refund: type === 'return' ? refundDetailsPayload(refund) : undefined,
       });
       onSubmitted(type);
     } catch (e) {
@@ -177,6 +195,17 @@ export const ReturnRequestModal: React.FC<Props> = ({
                     styles.input,
                     { borderColor: theme.border, color: theme.text, backgroundColor: theme.surface },
                   ]}
+                />
+              ) : null}
+
+              {type === 'return' ? (
+                <RefundDetailsForm
+                  value={refund}
+                  onChange={(v) => {
+                    setRefund(v);
+                    setError(null);
+                  }}
+                  amountText={formatPrice(info.amount, config)}
                 />
               ) : null}
 

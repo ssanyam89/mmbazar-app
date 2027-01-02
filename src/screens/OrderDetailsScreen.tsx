@@ -53,6 +53,14 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
   // "Pay online" for a Cash on Delivery order, like Flipkart
   const [paidOnline, setPaidOnline] = useState(false);
   const [paying, setPaying] = useState(false);
+  // cancel: cash on delivery while pending; a paid order before packing (then we ask for UPI / bank details)
+  const isPaid = paidOnline || (paymentStatus === 'paid' && !['cash_on_delivery', 'offline_payment'].includes(String(paymentMethod)));
+  const canCancel = isPaid
+    ? ['pending', 'confirmed'].includes(String(orderStatus))
+    : paymentMethod === 'cash_on_delivery' || paymentMethod === undefined
+      ? orderStatus === 'pending'
+      : false;
+
   const showPayOnline =
     !paidOnline &&
     !!orderAmount &&
@@ -170,7 +178,7 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
                 <Text style={[styles.payText, { color: '#166534', fontWeight: '700' }]}>Paid online. Nothing to pay at delivery.</Text>
               </View>
             ) : null}
-            {orderStatus === 'pending' ? (
+            {canCancel ? (
               // right under the items, so the customer can find it easily
               <TouchableOpacity
                 disabled={canceling}
@@ -297,19 +305,21 @@ export const OrderDetailsScreen: React.FC<Props> = ({ route, navigation }) => {
         }}
       />
 
-      {orderStatus === 'pending' ? (
+      {canCancel ? (
         <>
           <CancelOrderSheet
             visible={cancelOpen}
             orderId={orderId}
             submitting={canceling}
+            needsRefund={isPaid}
+            refundAmountText={orderAmount ? formatPrice(orderAmount, config) : undefined}
             onClose={() => setCancelOpen(false)}
-            onConfirm={async (reason) => {
+            onConfirm={async (reason, refund) => {
               try {
                 setCanceling(true);
-                await cancelOrder(orderId, reason);
+                const message = await cancelOrder(orderId, reason, refund);
                 setCancelOpen(false);
-                showToast({ type: 'success', message: `Order #${orderId} cancelled` });
+                showToast({ type: 'success', message: message || `Order #${orderId} cancelled` });
                 navigation.goBack();
               } catch (err) {
                 showToast({
